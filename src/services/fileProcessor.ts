@@ -1,5 +1,3 @@
-import JSZip from 'jszip';
-import mammoth from 'mammoth';
 import type { MaterialCategory, UploadedMaterial } from '../types/quiz';
 
 const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'heic', 'heif']);
@@ -47,6 +45,8 @@ const EXT_MIME_MAP: Record<string, string> = {
   csv: 'text/csv',
   json: 'application/json',
 };
+
+export const MAX_EXTRACTED_CHARS = 250_000;
 
 export function getFileExtension(filename: string): string {
   const parts = filename.toLowerCase().split('.');
@@ -125,7 +125,18 @@ function stripRtfToText(rtf: string): string {
     .trim();
 }
 
+async function loadJSZip() {
+  const mod = await import('jszip');
+  return mod.default;
+}
+
+async function loadMammoth() {
+  const mod = await import('mammoth');
+  return mod.default ?? mod;
+}
+
 async function extractPptxText(buffer: ArrayBuffer): Promise<string> {
+  const JSZip = await loadJSZip();
   const zip = await JSZip.loadAsync(buffer);
   const slidePaths = Object.keys(zip.files)
     .filter((name) => /^ppt\/slides\/slide\d+\.xml$/i.test(name))
@@ -147,6 +158,7 @@ async function extractPptxText(buffer: ArrayBuffer): Promise<string> {
 }
 
 async function extractXlsxText(buffer: ArrayBuffer): Promise<string> {
+  const JSZip = await loadJSZip();
   const zip = await JSZip.loadAsync(buffer);
   const sharedStrings: string[] = [];
 
@@ -159,9 +171,14 @@ async function extractXlsxText(buffer: ArrayBuffer): Promise<string> {
     }
   }
 
+  // Numeric sort so sheet2.xml precedes sheet10.xml
   const sheetPaths = Object.keys(zip.files)
     .filter((name) => /^xl\/worksheets\/sheet\d+\.xml$/i.test(name))
-    .sort();
+    .sort((a, b) => {
+      const numA = parseInt(a.match(/sheet(\d+)\.xml/i)?.[1] ?? '0', 10);
+      const numB = parseInt(b.match(/sheet(\d+)\.xml/i)?.[1] ?? '0', 10);
+      return numA - numB;
+    });
 
   const sections: string[] = [];
   for (let i = 0; i < sheetPaths.length; i++) {
@@ -201,6 +218,7 @@ async function extractXlsxText(buffer: ArrayBuffer): Promise<string> {
 }
 
 async function extractArchiveDocumentText(buffer: ArrayBuffer): Promise<string> {
+  const JSZip = await loadJSZip();
   const zip = await JSZip.loadAsync(buffer);
   const contentXml = zip.files['content.xml'];
   if (contentXml) {
@@ -277,6 +295,7 @@ export async function processUploadedFile(file: File): Promise<UploadedMaterial>
     let extractedText = '';
     if (ext === 'docx') {
       const buffer = await readFileAsArrayBuffer(file);
+      const mammoth = await loadMammoth();
       const result = await mammoth.extractRawText({ arrayBuffer: buffer });
       extractedText = result.value.trim();
     } else if (ext === 'pptx') {
@@ -308,10 +327,11 @@ export async function processUploadedFile(file: File): Promise<UploadedMaterial>
       };
     }
 
-    // Cap extracted text cleanly for huge files while preserving substantial context
-    const MAX_CHARS = 250_000;
-    if (extractedText.length > MAX_CHARS) {
-      extractedText = `${extractedText.slice(0, MAX_CHARS)}\n\n[...konten dipotong untuk batas konteks optimal...]`;
+    const originalCharCount = extractedText.length;
+    let wasTruncated = false;
+    if (originalCharCount > MAX_EXTRACTED_CHARS) {
+      wasTruncated = true;
+      extractedText = `${extractedText.slice(0, MAX_EXTRACTED_CHARS)}\n\n[...konten dipotong untuk batas konteks optimal...]`;
     }
 
     return {
@@ -322,6 +342,8 @@ export async function processUploadedFile(file: File): Promise<UploadedMaterial>
       mimeType,
       category,
       extractedText,
+      wasTruncated,
+      originalCharCount,
       isNativeMultimodal: false,
       status: 'ready',
     };

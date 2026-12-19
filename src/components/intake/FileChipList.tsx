@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
+  AlertTriangle,
   CheckCircle2,
   FileCode2,
   FileSpreadsheet,
@@ -12,7 +13,7 @@ import {
   Presentation,
   X,
 } from 'lucide-react';
-import { formatFileSize, getCategoryLabel } from '../../services/fileProcessor';
+import { formatFileSize, getCategoryLabel, MAX_EXTRACTED_CHARS } from '../../services/fileProcessor';
 import type { MaterialCategory, UploadedMaterial } from '../../types/quiz';
 
 interface FileChipListProps {
@@ -63,7 +64,9 @@ export function FileChipList({ materials, onRemove }: FileChipListProps) {
                 className={`group flex items-center gap-3 rounded-xl border p-2.5 transition-colors ${
                   item.status === 'error'
                     ? 'border-rose-200 bg-rose-50/70 dark:border-rose-500/30 dark:bg-rose-950/30'
-                    : 'border-zinc-200/90 bg-white dark:border-zinc-800 dark:bg-zinc-900/80'
+                    : item.wasTruncated
+                      ? 'border-amber-200 bg-amber-50/50 dark:border-amber-500/30 dark:bg-amber-950/20'
+                      : 'border-zinc-200/90 bg-white dark:border-zinc-800 dark:bg-zinc-900/80'
                 }`}
               >
                 {/* Thumbnail or Category Icon */}
@@ -84,15 +87,24 @@ export function FileChipList({ materials, onRemove }: FileChipListProps) {
                   <p className="truncate text-xs font-medium text-zinc-900 dark:text-zinc-100">
                     {item.name}
                   </p>
-                  <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
                     <span>{getCategoryLabel(item.category)}</span>
                     <span>·</span>
                     <span className="font-mono">{formatFileSize(item.size)}</span>
                     {item.status === 'processing' && (
                       <Loader2 className="h-3 w-3 animate-spin text-indigo-500" />
                     )}
-                    {item.status === 'ready' && (
+                    {item.status === 'ready' && !item.wasTruncated && (
                       <CheckCircle2 className="h-3 w-3 text-emerald-500" />
+                    )}
+                    {item.status === 'ready' && item.wasTruncated && (
+                      <span
+                        title={`Teks asli ${item.originalCharCount?.toLocaleString('id-ID')} karakter dipotong menjadi ${MAX_EXTRACTED_CHARS.toLocaleString('id-ID')} karakter pertama agar sesuai batas konteks optimal.`}
+                        className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300"
+                      >
+                        <AlertTriangle className="h-2.5 w-2.5" />
+                        Sebagian dipotong
+                      </span>
                     )}
                     {item.status === 'error' && (
                       <AlertCircle className="h-3 w-3 text-rose-500" />

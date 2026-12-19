@@ -1,4 +1,4 @@
-import { Clock, Infinity as InfinityIcon } from 'lucide-react';
+import { Clock, Infinity as InfinityIcon, Timer } from 'lucide-react';
 import { formatDurationClock } from '../../hooks/useQuizTimer';
 
 interface QuizTimerBadgeProps {
@@ -6,6 +6,7 @@ interface QuizTimerBadgeProps {
   elapsedSeconds: number;
   urgency: 'normal' | 'warning' | 'critical';
   compact?: boolean;
+  perQuestion?: boolean;
 }
 
 export function QuizTimerBadge({
@@ -13,6 +14,7 @@ export function QuizTimerBadge({
   elapsedSeconds,
   urgency,
   compact = false,
+  perQuestion = false,
 }: QuizTimerBadgeProps) {
   if (remainingSeconds === null) {
     return (
@@ -37,12 +39,16 @@ export function QuizTimerBadge({
 
   return (
     <div
+      title={perQuestion ? 'Sisa waktu untuk soal ini' : 'Sisa waktu pengerjaan kuis'}
       className={`inline-flex items-center gap-1.5 rounded-xl border font-mono font-semibold transition-colors ${toneStyle} ${
         compact ? 'px-2.5 py-1 text-xs' : 'px-3 py-1.5 text-sm'
       }`}
     >
-      <Clock className="h-3.5 w-3.5" />
+      {perQuestion ? <Timer className="h-3.5 w-3.5" /> : <Clock className="h-3.5 w-3.5" />}
       <span>{formatDurationClock(remainingSeconds)}</span>
+      {perQuestion && !compact && (
+        <span className="text-[10px] font-medium opacity-75">/soal</span>
+      )}
     </div>
   );
 }

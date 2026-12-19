@@ -13,6 +13,8 @@ interface QuestionNavGridProps {
 export function isQuestionAnswered(value: UserAnswerMap[number]): boolean {
   if (value === null || value === undefined) return false;
   if (typeof value === 'string') return value.trim().length > 0;
+  if (Array.isArray(value)) return value.length > 0;
+  if (typeof value === 'object') return Object.keys(value).length > 0;
   return true;
 }
 
@@ -73,7 +75,6 @@ export function QuestionNavGrid({
                 <span>{idx + 1}</span>
               )}
 
-              {/* Subtle status dot / icon */}
               {!isCurrent && flagged && navigationMode === 'free' && (
                 <Flag className="absolute right-1 top-1 h-2.5 w-2.5 fill-amber-500 text-amber-500" />
               )}

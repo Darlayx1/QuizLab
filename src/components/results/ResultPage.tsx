@@ -1,13 +1,28 @@
 import { motion } from 'framer-motion';
-import { ChevronsDownUp, ChevronsUpDown } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import {
+  ArrowUp,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Plus,
+  RotateCcw,
+  Target,
+} from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { supportsPartialStatus } from '../../constants/presets';
+import { getQuizUiText } from '../../constants/quizLabels';
 import type { EvaluationStatus, QuizResult } from '../../types/quiz';
+import { ToastBanner } from '../ui/ToastBanner';
 import { QuestionReviewCard } from './QuestionReviewCard';
 import { ScoreHeroCard } from './ScoreHeroCard';
 
 interface ResultPageProps {
   result: QuizResult;
+  canUseRemedialAi?: boolean;
+  error?: string | null;
+  onDismissError?: () => void;
   onRetake: () => void;
+  onDrillWrong?: () => void;
+  onGenerateRemedialAi?: () => void;
   onReconfigure: () => void;
   onNewQuiz: () => void;
 }
@@ -16,11 +31,17 @@ type FilterKey = 'all' | 'correct' | 'partial' | 'wrong';
 
 export function ResultPage({
   result,
+  canUseRemedialAi = false,
+  error = null,
+  onDismissError,
   onRetake,
+  onDrillWrong,
+  onGenerateRemedialAi,
   onReconfigure,
   onNewQuiz,
 }: ResultPageProps) {
   const [filter, setFilter] = useState<FilterKey>('all');
+  const [showFloatingDock, setShowFloatingDock] = useState(false);
   const [openMap, setOpenMap] = useState<Record<number, boolean>>(() => {
     const initial: Record<number, boolean> = {};
     for (const q of result.quiz.questions) {
@@ -29,13 +50,24 @@ export function ResultPage({
     return initial;
   });
 
+  useEffect(() => {
+    const onScroll = () => {
+      setShowFloatingDock(window.scrollY > 360);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  const ui = getQuizUiText(result.quiz.language);
+
   const evalById = useMemo(() => {
     const map = new Map(result.evaluations.map((ev) => [ev.questionId, ev]));
     return map;
   }, [result.evaluations]);
 
-  const isOpenEnded =
-    result.quiz.quizType === 'short_answer' || result.quiz.quizType === 'essay';
+  const hasPartialCategory =
+    supportsPartialStatus(result.quiz.quizType) || result.partialCount > 0;
+  const weakCount = result.incorrectCount + result.partialCount + result.unansweredCount;
 
   const filteredItems = useMemo(() => {
     return result.quiz.questions
@@ -80,12 +112,14 @@ export function ResultPage({
   };
 
   const filterButtons: Array<{ id: FilterKey; label: string; count: number }> = [
-    { id: 'all', label: 'Semua', count: result.quiz.questions.length },
-    { id: 'correct', label: 'Benar', count: result.correctCount },
-    ...(isOpenEnded ? [{ id: 'partial' as const, label: 'Parsial', count: result.partialCount }] : []),
+    { id: 'all', label: ui.filterAll, count: result.quiz.questions.length },
+    { id: 'correct', label: ui.filterCorrect, count: result.correctCount },
+    ...(hasPartialCategory
+      ? [{ id: 'partial' as const, label: ui.filterPartial, count: result.partialCount }]
+      : []),
     {
       id: 'wrong',
-      label: 'Salah & Kosong',
+      label: ui.filterWrong,
       count: result.incorrectCount + result.unansweredCount,
     },
   ];
@@ -96,12 +130,17 @@ export function ResultPage({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.3 }}
-      className="mx-auto w-full max-w-5xl px-4 pb-16 pt-6 sm:px-6 sm:pt-8"
+      className="mx-auto w-full max-w-5xl px-4 pb-24 pt-6 sm:px-6 sm:pt-8"
     >
+      {error && onDismissError && <ToastBanner message={error} onDismiss={onDismissError} />}
+
       {/* 1. Complete Score Hero */}
       <ScoreHeroCard
         result={result}
+        canUseRemedialAi={canUseRemedialAi}
         onRetake={onRetake}
+        onDrillWrong={onDrillWrong}
+        onGenerateRemedialAi={onGenerateRemedialAi}
         onReconfigure={onReconfigure}
         onNewQuiz={onNewQuiz}
       />
@@ -145,7 +184,7 @@ export function ResultPage({
       </div>
 
       {/* 3. Filter & Expand/Collapse Controls */}
-      <div className="mt-7 mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-4 mt-7 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-1.5">
           {filterButtons.map((btn) => {
             const active = filter === btn.id;
@@ -207,6 +246,7 @@ export function ResultPage({
               question={question}
               index={index}
               quizType={result.quiz.quizType}
+              language={result.quiz.language}
               userAnswer={result.answers[question.id] ?? null}
               evaluation={evaluation}
               explanationOpen={Boolean(openMap[question.id])}
@@ -218,6 +258,48 @@ export function ResultPage({
               }
             />
           ))}
+        </div>
+      )}
+
+      {/* Comfortable Floating Quick-Action Dock when scrolled down */}
+      {showFloatingDock && (
+        <div className="fixed inset-x-0 bottom-3 z-20 flex justify-center px-4 pointer-events-none">
+          <div className="pointer-events-auto flex items-center gap-1.5 rounded-2xl border border-zinc-200/90 bg-white/92 p-1.5 shadow-[0_12px_32px_rgba(9,9,11,0.12)] backdrop-blur-xl dark:border-zinc-700/90 dark:bg-zinc-900/92">
+            <button
+              type="button"
+              onClick={onRetake}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-950 px-3 py-2 text-xs font-semibold text-white transition-all hover:bg-zinc-800 active:scale-95 dark:bg-white dark:text-zinc-950"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Ulangi</span>
+            </button>
+            {weakCount > 0 && onDrillWrong && (
+              <button
+                type="button"
+                onClick={onDrillWrong}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100 dark:bg-amber-500/20 dark:text-amber-300"
+              >
+                <Target className="h-3.5 w-3.5" />
+                <span>Salah ({weakCount})</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onNewQuiz}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Kuis Baru</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              aria-label="Kembali ke atas"
+              className="flex h-8 w-8 items-center justify-center rounded-xl border border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+            >
+              <ArrowUp className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       )}
     </motion.section>

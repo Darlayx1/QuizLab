@@ -5,13 +5,16 @@ import {
   CheckCircle2,
   LayoutGrid,
   Lock,
+  RefreshCw,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getQuizTypeMeta } from '../../constants/presets';
 import { useDeviceProfile } from '../../hooks/useDeviceProfile';
-import { useQuizTimer } from '../../hooks/useQuizTimer';
+import { usePerQuestionTimer, useQuizTimer } from '../../hooks/useQuizTimer';
+import { evaluateSingleObjectiveQuestion } from '../../services/gradingService';
 import type {
   GeneratedQuiz,
+  QuestionEvaluation,
   QuizConfig,
   UserAnswerMap,
   UserAnswerValue,
@@ -28,6 +31,21 @@ interface QuizTakingPageProps {
   quiz: GeneratedQuiz;
   config: QuizConfig;
   answers: UserAnswerMap;
+  currentIndex: number;
+  onCurrentIndexChange: (index: number) => void;
+  flaggedIds: Set<number>;
+  onToggleFlag: (questionId: number) => void;
+  checkedQuestionIds: Set<number>;
+  onMarkChecked: (questionId: number, evaluation?: QuestionEvaluation) => void;
+  instantEvaluations: Record<number, QuestionEvaluation>;
+  onEvaluateSingleWithAi?: (questionId: number) => Promise<void>;
+  gradingSingleQuestionId?: number | null;
+  initialElapsedSeconds: number;
+  onElapsedChange: (seconds: number) => void;
+  initialQuestionElapsedSeconds: number;
+  onQuestionElapsedChange: (seconds: number) => void;
+  awaitingEvalRetry?: boolean;
+  onRetryEvaluation?: () => void;
   onAnswerChange: (questionId: number, value: UserAnswerValue) => void;
   error: string | null;
   onDismissError: () => void;
@@ -38,22 +56,41 @@ export function QuizTakingPage({
   quiz,
   config,
   answers,
+  currentIndex,
+  onCurrentIndexChange,
+  flaggedIds,
+  onToggleFlag,
+  checkedQuestionIds,
+  onMarkChecked,
+  instantEvaluations,
+  onEvaluateSingleWithAi,
+  gradingSingleQuestionId = null,
+  initialElapsedSeconds,
+  onElapsedChange,
+  initialQuestionElapsedSeconds,
+  onQuestionElapsedChange,
+  awaitingEvalRetry = false,
+  onRetryEvaluation,
   onAnswerChange,
   error,
   onDismissError,
   onSubmitQuiz,
 }: QuizTakingPageProps) {
   const device = useDeviceProfile();
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [flaggedIds, setFlaggedIds] = useState<Set<number>>(() => new Set());
   const [navOverlayOpen, setNavOverlayOpen] = useState(false);
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const [confirmSkipSeqOpen, setConfirmSkipSeqOpen] = useState(false);
 
-  const currentQuestion = quiz.questions[currentIndex];
-  const isFirst = currentIndex === 0;
-  const isLast = currentIndex === quiz.questions.length - 1;
+  const safeIndex = Math.min(Math.max(0, currentIndex), Math.max(0, quiz.questions.length - 1));
+  const currentQuestion = quiz.questions[safeIndex];
+  const isFirst = safeIndex === 0;
+  const isLast = safeIndex === quiz.questions.length - 1;
   const isSequential = config.navigationMode === 'sequential';
+  const isPerQuestionTimed =
+    isSequential &&
+    config.durationScope === 'per_question' &&
+    config.perQuestionSeconds !== null &&
+    config.perQuestionSeconds > 0;
 
   const answeredCount = useMemo(
     () => quiz.questions.filter((q) => isQuestionAnswered(answers[q.id])).length,
@@ -70,11 +107,43 @@ export function QuizTakingPage({
     [onSubmitQuiz]
   );
 
-  const timer = useQuizTimer({
-    durationMinutes: config.durationMinutes,
-    active: true,
+  const totalTimer = useQuizTimer({
+    durationMinutes: isPerQuestionTimed ? null : config.durationMinutes,
+    active: !awaitingEvalRetry,
+    initialElapsedSeconds,
+    onElapsedChange,
     onTimeUp: handleTimeUp,
   });
+
+  const elapsedRef = useRef(totalTimer.elapsedSeconds);
+  useEffect(() => {
+    elapsedRef.current = totalTimer.elapsedSeconds;
+  }, [totalTimer.elapsedSeconds]);
+
+  const handlePerQuestionTimeUp = useCallback(() => {
+    if (isLast) {
+      onSubmitQuiz(elapsedRef.current, true);
+    } else {
+      setConfirmSkipSeqOpen(false);
+      onQuestionElapsedChange(0);
+      onCurrentIndexChange(safeIndex + 1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [isLast, onSubmitQuiz, onQuestionElapsedChange, onCurrentIndexChange, safeIndex]);
+
+  const perQuestionTimer = usePerQuestionTimer({
+    secondsPerQuestion: isPerQuestionTimed ? config.perQuestionSeconds : null,
+    questionKey: `${quiz.createdAt}-${currentQuestion.id}`,
+    active: isPerQuestionTimed && !awaitingEvalRetry,
+    initialQuestionElapsed: initialQuestionElapsedSeconds,
+    onQuestionElapsedChange,
+    onQuestionTimeUp: handlePerQuestionTimeUp,
+  });
+
+  const activeRemainingSeconds = isPerQuestionTimed
+    ? perQuestionTimer.remainingSeconds
+    : totalTimer.remainingSeconds;
+  const activeUrgency = isPerQuestionTimed ? perQuestionTimer.urgency : totalTimer.urgency;
 
   // Close mobile/tablet nav drawer automatically if viewport widens to desktop
   useEffect(() => {
@@ -85,7 +154,7 @@ export function QuizTakingPage({
 
   // Keyboard shortcuts for Desktop speed (only when not focused in text inputs)
   useEffect(() => {
-    if (!device.isDesktop || confirmSubmitOpen || confirmSkipSeqOpen) return;
+    if (!device.isDesktop || confirmSubmitOpen || confirmSkipSeqOpen || awaitingEvalRetry) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -98,14 +167,22 @@ export function QuizTakingPage({
         return;
       }
 
-      if (quiz.quizType === 'multiple_choice' && currentQuestion.options) {
+      const isLockedInLearning =
+        config.studyMode === 'learning' && checkedQuestionIds.has(currentQuestion.id);
+
+      if (!isLockedInLearning && quiz.quizType === 'multiple_choice' && currentQuestion.options) {
         const keyLower = e.key.toLowerCase();
         const keyMap: Record<string, number> = {
-          '1': 0, a: 0,
-          '2': 1, b: 1,
-          '3': 2, c: 2,
-          '4': 3, d: 3,
-          '5': 4, e: 4,
+          '1': 0,
+          a: 0,
+          '2': 1,
+          b: 1,
+          '3': 2,
+          c: 2,
+          '4': 3,
+          d: 3,
+          '5': 4,
+          e: 4,
         };
         if (keyLower in keyMap) {
           onAnswerChange(currentQuestion.id, keyMap[keyLower]);
@@ -113,7 +190,7 @@ export function QuizTakingPage({
         }
       }
 
-      if (quiz.quizType === 'true_false') {
+      if (!isLockedInLearning && quiz.quizType === 'true_false') {
         const keyLower = e.key.toLowerCase();
         if (keyLower === 't' || keyLower === 'b') {
           onAnswerChange(currentQuestion.id, true);
@@ -127,9 +204,9 @@ export function QuizTakingPage({
 
       if (!isSequential) {
         if (e.key === 'ArrowRight' && !isLast) {
-          setCurrentIndex((prev) => Math.min(quiz.questions.length - 1, prev + 1));
+          onCurrentIndexChange(Math.min(quiz.questions.length - 1, safeIndex + 1));
         } else if (e.key === 'ArrowLeft' && !isFirst) {
-          setCurrentIndex((prev) => Math.max(0, prev - 1));
+          onCurrentIndexChange(Math.max(0, safeIndex - 1));
         }
       }
     };
@@ -140,29 +217,26 @@ export function QuizTakingPage({
     device.isDesktop,
     confirmSubmitOpen,
     confirmSkipSeqOpen,
+    awaitingEvalRetry,
+    config.studyMode,
+    checkedQuestionIds,
     quiz.quizType,
     quiz.questions.length,
     currentQuestion,
     isSequential,
     isFirst,
     isLast,
+    safeIndex,
     onAnswerChange,
+    onCurrentIndexChange,
   ]);
-
-  const handleToggleFlag = () => {
-    setFlaggedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(currentQuestion.id)) next.delete(currentQuestion.id);
-      else next.add(currentQuestion.id);
-      return next;
-    });
-  };
 
   const advanceSequential = () => {
     if (isLast) {
-      onSubmitQuiz(timer.elapsedSeconds, false);
+      onSubmitQuiz(totalTimer.elapsedSeconds, false);
     } else {
-      setCurrentIndex((prev) => prev + 1);
+      onQuestionElapsedChange(0);
+      onCurrentIndexChange(safeIndex + 1);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
@@ -178,11 +252,31 @@ export function QuizTakingPage({
 
   const handleSelectQuestion = (idx: number) => {
     if (isSequential) return;
-    setCurrentIndex(idx);
+    onCurrentIndexChange(idx);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const progressRatio = ((currentIndex + 1) / quiz.questions.length) * 100;
+  const handleCheckCurrentAnswer = () => {
+    const isDeterministic =
+      quiz.quizType === 'multiple_choice' ||
+      quiz.quizType === 'true_false' ||
+      quiz.quizType === 'ordering' ||
+      quiz.quizType === 'matching';
+
+    if (isDeterministic) {
+      const ev = evaluateSingleObjectiveQuestion(
+        currentQuestion,
+        quiz.quizType,
+        answers[currentQuestion.id] ?? null,
+        quiz.language
+      );
+      onMarkChecked(currentQuestion.id, ev);
+    } else {
+      onMarkChecked(currentQuestion.id);
+    }
+  };
+
+  const progressRatio = ((safeIndex + 1) / quiz.questions.length) * 100;
 
   return (
     <motion.section
@@ -201,7 +295,17 @@ export function QuizTakingPage({
             <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
               <span>{typeMeta.label}</span>
               <span>·</span>
-              <span>{isSequential ? 'Mode Sekuensial' : 'Mode Bebas'}</span>
+              <span>{config.studyMode === 'learning' ? 'Mode Belajar' : 'Mode Ujian'}</span>
+              <span>·</span>
+              <span>{isSequential ? 'Sekuensial' : 'Bebas'}</span>
+              {isPerQuestionTimed && config.perQuestionSeconds && (
+                <>
+                  <span>·</span>
+                  <span className="font-mono text-indigo-600 dark:text-indigo-400">
+                    {config.perQuestionSeconds} dtk/soal
+                  </span>
+                </>
+              )}
               {config.difficulty !== null && (
                 <>
                   <span>·</span>
@@ -211,13 +315,14 @@ export function QuizTakingPage({
             </div>
           </div>
 
-          {/* Compact Access Controls shown ONLY on Mobile & Tablet Portrait (when right sidebar is hidden) */}
+          {/* Compact Access Controls shown ONLY on Mobile & Tablet Portrait */}
           {!device.showRightSidebar && (
             <div className="flex items-center gap-2">
               <QuizTimerBadge
-                remainingSeconds={timer.remainingSeconds}
-                elapsedSeconds={timer.elapsedSeconds}
-                urgency={timer.urgency}
+                remainingSeconds={activeRemainingSeconds}
+                elapsedSeconds={totalTimer.elapsedSeconds}
+                urgency={activeUrgency}
+                perQuestion={isPerQuestionTimed}
                 compact
               />
               <button
@@ -243,11 +348,51 @@ export function QuizTakingPage({
             className="h-full rounded-full bg-indigo-600 dark:bg-indigo-500"
           />
         </div>
+
+        {/* Per-Question Countdown Progress Bar */}
+        {isPerQuestionTimed && !awaitingEvalRetry && (
+          <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-900">
+            <motion.div
+              animate={{ width: `${perQuestionTimer.progressRatio}%` }}
+              transition={{ duration: 0.25 }}
+              className={`h-full rounded-full ${
+                perQuestionTimer.urgency === 'critical'
+                  ? 'bg-rose-500'
+                  : perQuestionTimer.urgency === 'warning'
+                    ? 'bg-amber-500'
+                    : 'bg-emerald-500'
+              }`}
+            />
+          </div>
+        )}
       </div>
 
       <ToastBanner message={error} onDismiss={onDismissError} />
 
-      {/* Adaptive Grid: 2 Columns on Desktop/Landscape Tablet vs 1 Column on Portrait Tablet/Mobile */}
+      {/* Timed-Out AI Evaluation Retry Banner (preserves state without restarting timer) */}
+      {awaitingEvalRetry && onRetryEvaluation && (
+        <div className="mb-5 flex flex-col items-start justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50/90 p-4 sm:flex-row sm:items-center dark:border-amber-500/40 dark:bg-amber-950/40">
+          <div>
+            <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+              Waktu kuis telah selesai, tetapi evaluasi AI sempat terhenti.
+            </p>
+            <p className="mt-0.5 text-xs text-amber-800/80 dark:text-amber-300/80">
+              Seluruh jawaban Anda tetap tersimpan utuh. Klik tombol di samping untuk mengulangi
+              penilaian AI.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onRetryEvaluation}
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-amber-700"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            <span>Coba Evaluasi Ulang</span>
+          </button>
+        </div>
+      )}
+
+      {/* Adaptive Grid */}
       <div
         className={
           device.showRightSidebar
@@ -261,14 +406,32 @@ export function QuizTakingPage({
             <QuestionCard
               key={currentQuestion.id}
               question={currentQuestion}
-              questionIndex={currentIndex}
+              questionIndex={safeIndex}
               totalQuestions={quiz.questions.length}
               quizType={quiz.quizType}
+              language={quiz.language}
+              studyMode={config.studyMode}
               navigationMode={config.navigationMode}
               answer={answers[currentQuestion.id] ?? null}
               isFlagged={flaggedIds.has(currentQuestion.id)}
-              onAnswerChange={(val) => onAnswerChange(currentQuestion.id, val)}
-              onToggleFlag={handleToggleFlag}
+              isChecked={checkedQuestionIds.has(currentQuestion.id)}
+              instantEvaluation={instantEvaluations[currentQuestion.id] ?? null}
+              isGradingSingle={gradingSingleQuestionId === currentQuestion.id}
+              canGradeSingleWithAi={
+                config.apiKey.trim().length > 0 && Boolean(onEvaluateSingleWithAi)
+              }
+              onAnswerChange={(val) => {
+                if (!awaitingEvalRetry) {
+                  onAnswerChange(currentQuestion.id, val);
+                }
+              }}
+              onToggleFlag={() => onToggleFlag(currentQuestion.id)}
+              onCheckAnswer={handleCheckCurrentAnswer}
+              onEvaluateSingleWithAi={
+                onEvaluateSingleWithAi
+                  ? () => void onEvaluateSingleWithAi(currentQuestion.id)
+                  : undefined
+              }
             />
           </AnimatePresence>
 
@@ -280,7 +443,7 @@ export function QuizTakingPage({
                   <button
                     type="button"
                     disabled={isFirst}
-                    onClick={() => handleSelectQuestion(currentIndex - 1)}
+                    onClick={() => handleSelectQuestion(safeIndex - 1)}
                     className="inline-flex items-center gap-2 rounded-2xl border border-zinc-200 bg-white px-4 py-2.5 text-sm font-medium text-zinc-700 transition-all hover:border-zinc-300 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
                   >
                     <ArrowLeft className="h-4 w-4" />
@@ -307,7 +470,7 @@ export function QuizTakingPage({
                   ) : (
                     <button
                       type="button"
-                      onClick={() => handleSelectQuestion(currentIndex + 1)}
+                      onClick={() => handleSelectQuestion(safeIndex + 1)}
                       className="inline-flex items-center gap-2 rounded-2xl bg-zinc-950 px-5 py-2.5 text-sm font-semibold text-white transition-all hover:bg-zinc-800 active:scale-[0.98] dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
                     >
                       <span>Selanjutnya</span>
@@ -327,7 +490,11 @@ export function QuizTakingPage({
                     className="inline-flex items-center gap-2 rounded-2xl bg-zinc-950 px-6 py-2.5 text-sm font-semibold text-white transition-all hover:bg-zinc-800 active:scale-[0.98] dark:bg-indigo-500 dark:hover:bg-indigo-400"
                   >
                     <span>{isLast ? 'Kunci & Selesaikan' : 'Kunci & Lanjut'}</span>
-                    {isLast ? <CheckCircle2 className="h-4 w-4" /> : <ArrowRight className="h-4 w-4" />}
+                    {isLast ? (
+                      <CheckCircle2 className="h-4 w-4" />
+                    ) : (
+                      <ArrowRight className="h-4 w-4" />
+                    )}
                   </button>
                 </div>
               )}
@@ -339,14 +506,15 @@ export function QuizTakingPage({
         {device.showRightSidebar && (
           <DesktopNavSidebar
             questions={quiz.questions}
-            currentIndex={currentIndex}
+            currentIndex={safeIndex}
             answers={answers}
             flaggedIds={flaggedIds}
             answeredCount={answeredCount}
             navigationMode={config.navigationMode}
-            remainingSeconds={timer.remainingSeconds}
-            elapsedSeconds={timer.elapsedSeconds}
-            urgency={timer.urgency}
+            remainingSeconds={activeRemainingSeconds}
+            elapsedSeconds={totalTimer.elapsedSeconds}
+            urgency={activeUrgency}
+            perQuestion={isPerQuestionTimed}
             onSelectIndex={handleSelectQuestion}
             onRequestSubmit={() => setConfirmSubmitOpen(true)}
           />
@@ -362,7 +530,7 @@ export function QuizTakingPage({
                 <button
                   type="button"
                   disabled={isFirst}
-                  onClick={() => handleSelectQuestion(currentIndex - 1)}
+                  onClick={() => handleSelectQuestion(safeIndex - 1)}
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-zinc-700 disabled:opacity-35 sm:px-4 sm:text-sm dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
                 >
                   <ArrowLeft className="h-4 w-4" />
@@ -376,7 +544,7 @@ export function QuizTakingPage({
                 >
                   <LayoutGrid className="h-3.5 w-3.5 text-indigo-500" />
                   <span>
-                    Soal {currentIndex + 1}/{quiz.questions.length}
+                    Soal {safeIndex + 1}/{quiz.questions.length}
                   </span>
                 </button>
 
@@ -392,7 +560,7 @@ export function QuizTakingPage({
                 ) : (
                   <button
                     type="button"
-                    onClick={() => handleSelectQuestion(currentIndex + 1)}
+                    onClick={() => handleSelectQuestion(safeIndex + 1)}
                     className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-zinc-950 px-4 py-2.5 text-xs font-semibold text-white sm:px-5 sm:text-sm dark:bg-white dark:text-zinc-950"
                   >
                     <span>Next</span>
@@ -409,7 +577,7 @@ export function QuizTakingPage({
                 >
                   <LayoutGrid className="h-3.5 w-3.5 text-indigo-500" />
                   <span>
-                    {currentIndex + 1}/{quiz.questions.length}
+                    {safeIndex + 1}/{quiz.questions.length}
                   </span>
                 </button>
                 <button
@@ -418,7 +586,11 @@ export function QuizTakingPage({
                   className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-zinc-950 px-5 py-2.5 text-sm font-semibold text-white dark:bg-indigo-500"
                 >
                   <span>{isLast ? 'Kunci & Selesaikan' : 'Kunci & Lanjut'}</span>
-                  {isLast ? <CheckCircle2 className="h-4 w-4" /> : <ArrowRight className="h-4 w-4" />}
+                  {isLast ? (
+                    <CheckCircle2 className="h-4 w-4" />
+                  ) : (
+                    <ArrowRight className="h-4 w-4" />
+                  )}
                 </button>
               </>
             )}
@@ -432,7 +604,7 @@ export function QuizTakingPage({
           open={navOverlayOpen}
           presentation={device.navPresentation === 'drawer' ? 'drawer' : 'sheet'}
           questions={quiz.questions}
-          currentIndex={currentIndex}
+          currentIndex={safeIndex}
           answers={answers}
           flaggedIds={flaggedIds}
           answeredCount={answeredCount}
@@ -460,7 +632,7 @@ export function QuizTakingPage({
         cancelLabel="Periksa Lagi"
         onConfirm={() => {
           setConfirmSubmitOpen(false);
-          onSubmitQuiz(timer.elapsedSeconds, false);
+          onSubmitQuiz(totalTimer.elapsedSeconds, false);
         }}
         onCancel={() => setConfirmSubmitOpen(false)}
       />

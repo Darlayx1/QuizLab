@@ -70,6 +70,11 @@ export function QuizGenerationLoader({
           ? 7.5
           : 6;
 
+  const targetCount = progress.targetQuestionCount ?? config.questionCount;
+  const generatedCount = progress.generatedQuestionCount ?? 0;
+  const streamPercent =
+    targetCount > 0 ? Math.min(100, Math.round((generatedCount / targetCount) * 100)) : 0;
+
   return (
     <motion.section
       initial={{ opacity: 0, scale: 0.98 }}
@@ -81,14 +86,12 @@ export function QuizGenerationLoader({
       <div className="w-full rounded-3xl border border-zinc-200/90 bg-white/95 p-6 shadow-[0_20px_60px_rgba(9,9,11,0.06)] backdrop-blur-xl sm:p-9 dark:border-zinc-800/90 dark:bg-zinc-900/85 dark:shadow-none">
         {/* Custom Neural Synthesis Orbital Visualizer */}
         <div className="relative mx-auto mb-7 flex h-40 w-40 items-center justify-center sm:h-44 sm:w-44">
-          {/* Ambient soft halo */}
           <motion.div
             animate={{ scale: [0.92, 1.08, 0.92], opacity: [0.35, 0.65, 0.35] }}
             transition={{ duration: 3.4, repeat: Infinity, ease: 'easeInOut' }}
             className="absolute inset-3 rounded-full bg-indigo-500/15 blur-2xl dark:bg-indigo-400/20"
           />
 
-          {/* Outer geometric orbit */}
           <motion.svg
             viewBox="0 0 180 180"
             className="absolute inset-0 h-full w-full"
@@ -109,7 +112,6 @@ export function QuizGenerationLoader({
             <circle cx="166" cy="90" r="2.5" className="fill-violet-500/80 dark:fill-violet-400/80" />
           </motion.svg>
 
-          {/* Counter-rotating synthesis ring */}
           <motion.svg
             viewBox="0 0 180 180"
             className="absolute inset-0 h-full w-full"
@@ -134,7 +136,6 @@ export function QuizGenerationLoader({
             </defs>
           </motion.svg>
 
-          {/* Floating materialized card shards around core */}
           {[0, 1, 2].map((shard) => (
             <motion.div
               key={shard}
@@ -155,7 +156,6 @@ export function QuizGenerationLoader({
             />
           ))}
 
-          {/* Core Synthesizer Emblem */}
           <motion.div
             animate={{ scale: [1, 1.05, 1] }}
             transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
@@ -197,8 +197,30 @@ export function QuizGenerationLoader({
           )}
         </div>
 
+        {/* Real-Time Streaming Progress Bar when assembling questions */}
+        {(progress.stage === 'generating' || progress.stage === 'validating') &&
+          generatedCount > 0 && (
+            <div className="mt-5 rounded-2xl border border-indigo-200/70 bg-indigo-50/40 px-4 py-3 dark:border-indigo-500/25 dark:bg-indigo-500/10">
+              <div className="mb-1.5 flex items-center justify-between text-xs">
+                <span className="font-medium text-indigo-800 dark:text-indigo-200">
+                  Progres Streaming Soal
+                </span>
+                <span className="font-mono font-semibold text-indigo-600 dark:text-indigo-300">
+                  {generatedCount}/{targetCount} ({streamPercent}%)
+                </span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-indigo-100 dark:bg-indigo-950">
+                <motion.div
+                  animate={{ width: `${streamPercent}%` }}
+                  transition={{ duration: 0.3 }}
+                  className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500"
+                />
+              </div>
+            </div>
+          )}
+
         {/* Live 4-Stage Pipeline Tracker */}
-        <div className="mt-7 space-y-2">
+        <div className="mt-6 space-y-2">
           {PIPELINE_STEPS.map((stepItem, idx) => {
             const Icon = stepItem.icon;
             const isCompleted = idx < activeIndex;
@@ -224,7 +246,11 @@ export function QuizGenerationLoader({
                         : 'bg-zinc-100 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500'
                   }`}
                 >
-                  {isCompleted ? <Check className="h-3.5 w-3.5" /> : <Icon className="h-3.5 w-3.5" />}
+                  {isCompleted ? (
+                    <Check className="h-3.5 w-3.5" />
+                  ) : (
+                    <Icon className="h-3.5 w-3.5" />
+                  )}
                 </div>
 
                 <span
@@ -267,7 +293,7 @@ export function QuizGenerationLoader({
               {typeMeta.label}
             </span>
             <span className="rounded-md bg-zinc-100 px-2 py-0.5 font-mono dark:bg-zinc-800">
-              {config.questionCount} soal
+              {targetCount} soal
             </span>
             {config.difficulty !== null && (
               <span className="rounded-md bg-zinc-100 px-2 py-0.5 font-mono dark:bg-zinc-800">

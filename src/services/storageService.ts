@@ -1,0 +1,194 @@
+import type {
+  PersistedSessionState,
+  QuizAttemptSummary,
+  QuizConfig,
+  QuizHistoryEntry,
+  QuizResult,
+} from '../types/quiz';
+
+const SESSION_STORAGE_KEY = 'quizlab_active_session_v1';
+const CONFIG_PREFS_KEY = 'quizlab_config_prefs_v1';
+const HISTORY_STORAGE_KEY = 'quizlab_quiz_history_v1';
+
+const SESSION_VERSION = 1;
+const MAX_HISTORY_ENTRIES = 30;
+
+export type SavedConfigPrefs = Omit<QuizConfig, 'apiKey'>;
+
+export function saveConfigPrefs(config: QuizConfig): void {
+  try {
+    const { apiKey: _omitted, ...prefs } = config;
+    localStorage.setItem(CONFIG_PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // Ignore storage quota or private mode restrictions
+  }
+}
+
+export function loadConfigPrefs(): Partial<SavedConfigPrefs> | null {
+  try {
+    const raw = localStorage.getItem(CONFIG_PREFS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SavedConfigPrefs>;
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveActiveSession(session: PersistedSessionState): void {
+  try {
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function loadActiveSession(): PersistedSessionState | null {
+  try {
+    const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PersistedSessionState;
+    if (!parsed || parsed.version !== SESSION_VERSION) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function clearActiveSession(): void {
+  try {
+    localStorage.removeItem(SESSION_STORAGE_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
+export function loadQuizHistory(): QuizHistoryEntry[] {
+  try {
+    const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as QuizHistoryEntry[];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.sort((a, b) => b.updatedAt - a.updatedAt);
+  } catch {
+    return [];
+  }
+}
+
+function persistHistory(entries: QuizHistoryEntry[]): void {
+  try {
+    localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(entries.slice(0, MAX_HISTORY_ENTRIES)));
+  } catch {
+    // If quota exceeded, trim oldest entries and retry once
+    try {
+      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(entries.slice(0, 10)));
+    } catch {
+      // Ignore
+    }
+  }
+}
+
+function buildHistoryId(result: QuizResult): string {
+  return `quiz-${result.quiz.createdAt}-${result.quiz.quizType}`;
+}
+
+export function recordQuizResultToHistory(result: QuizResult): QuizHistoryEntry[] {
+  const existing = loadQuizHistory();
+  const id = buildHistoryId(result);
+
+  const { apiKey: _omitKey, ...configSnapshot } = result.config;
+  const sanitizedResult: QuizResult = {
+    ...result,
+    config: {
+      ...configSnapshot,
+      apiKey: '',
+    },
+  };
+
+  const attempt: QuizAttemptSummary = {
+    completedAt: result.completedAt,
+    finalScore: result.finalScore,
+    correctCount: result.correctCount,
+    partialCount: result.partialCount,
+    incorrectCount: result.incorrectCount,
+    unansweredCount: result.unansweredCount,
+    elapsedSeconds: result.elapsedSeconds,
+    timedOut: result.timedOut,
+  };
+
+  const foundIndex = existing.findIndex((item) => item.id === id);
+  let next: QuizHistoryEntry[];
+
+  if (foundIndex >= 0) {
+    const prev = existing[foundIndex];
+    const updated: QuizHistoryEntry = {
+      ...prev,
+      lastResult: sanitizedResult,
+      attempts: [attempt, ...prev.attempts].slice(0, 20),
+      updatedAt: result.completedAt,
+    };
+    next = [updated, ...existing.filter((_, idx) => idx !== foundIndex)];
+  } else {
+    const entry: QuizHistoryEntry = {
+      id,
+      quiz: result.quiz,
+      configSnapshot,
+      lastResult: sanitizedResult,
+      attempts: [attempt],
+      updatedAt: result.completedAt,
+    };
+    next = [entry, ...existing];
+  }
+
+  persistHistory(next);
+  return next.slice(0, MAX_HISTORY_ENTRIES);
+}
+
+export function deleteQuizHistoryEntry(id: string): QuizHistoryEntry[] {
+  const next = loadQuizHistory().filter((item) => item.id !== id);
+  persistHistory(next);
+  return next;
+}
+
+export function clearAllQuizHistory(): QuizHistoryEntry[] {
+  persistHistory([]);
+  return [];
+}
+
+export interface HistoryAnalyticsSummary {
+  totalQuizzes: number;
+  totalAttempts: number;
+  averageScore: number;
+  bestScore: number;
+  recentScores: number[];
+}
+
+export function computeHistoryAnalytics(entries: QuizHistoryEntry[]): HistoryAnalyticsSummary {
+  if (entries.length === 0) {
+    return {
+      totalQuizzes: 0,
+      totalAttempts: 0,
+      averageScore: 0,
+      bestScore: 0,
+      recentScores: [],
+    };
+  }
+
+  const allAttempts = entries
+    .flatMap((entry) => entry.attempts)
+    .sort((a, b) => a.completedAt - b.completedAt);
+
+  const totalAttempts = allAttempts.length;
+  const sum = allAttempts.reduce((acc, item) => acc + item.finalScore, 0);
+  const averageScore = totalAttempts > 0 ? Math.round((sum / totalAttempts) * 10) / 10 : 0;
+  const bestScore = allAttempts.reduce((max, item) => Math.max(max, item.finalScore), 0);
+  const recentScores = allAttempts.slice(-8).map((item) => item.finalScore);
+
+  return {
+    totalQuizzes: entries.length,
+    totalAttempts,
+    averageScore,
+    bestScore,
+    recentScores,
+  };
+}

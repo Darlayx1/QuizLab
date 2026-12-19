@@ -2,7 +2,10 @@ import { getDifficultyProfile } from '../constants/difficulty';
 import type {
   GeneratedQuiz,
   QuizConfig,
+  QuizQuestion,
+  QuizResult,
   QuizType,
+  SourceStrictness,
   UploadedMaterial,
   UserAnswerMap,
 } from '../types/quiz';
@@ -40,6 +43,26 @@ function getQuizTypeInstruction(quizType: QuizType): string {
         '• `explanation` MUST clearly justify why the statement is true or false, referencing exact facts/concepts.',
       ].join('\n');
 
+    case 'ordering':
+      return [
+        'QUESTION FORMAT: ORDERING / SEQUENCING (MENGURUTKAN).',
+        '• Every question MUST ask the learner to arrange 4 to 6 steps, stages, chronological events, algorithmic phases, or priority levels in the exact correct order.',
+        '• `orderingItems` MUST be an array of 4 to 6 distinct, concise strings listed in the EXACT CORRECT ORDER from first (index 0) to last.',
+        '• Do NOT add numbering prefixes like "1.", "Step 1:" inside `orderingItems` — the app handles shuffling and numbering automatically.',
+        '• Ensure the sequence has ONE objectively indisputable ordering with zero ambiguous ties.',
+        '• `explanation` MUST explain the causal/logical progression from the first item to the last.',
+      ].join('\n');
+
+    case 'matching':
+      return [
+        'QUESTION FORMAT: MATCHING (MENJODOHKAN).',
+        '• Every question MUST present 4 to 5 distinct 1-to-1 pairs (e.g., term ↔ definition, cause ↔ effect, formula ↔ phenomenon, figure ↔ contribution).',
+        '• `matchingPairs` MUST be an array of 4 to 5 objects `{ "left": "...", "right": "..." }` where each `left` maps uniquely and unambiguously to its corresponding `right`.',
+        '• Do NOT prefix items with "A.", "1.", etc. — the app shuffles the right column automatically.',
+        '• Make pairs conceptually cohesive (from the same domain) so matching requires genuine understanding rather than trivial format clues.',
+        '• `explanation` MUST concisely verify each correct pair and clarify easily confused pairs.',
+      ].join('\n');
+
     case 'short_answer':
       return [
         'QUESTION FORMAT: SHORT ANSWER (ISIAN SINGKAT).',
@@ -60,14 +83,41 @@ function getQuizTypeInstruction(quizType: QuizType): string {
   }
 }
 
+function getSourcePolicyDirective(strictness: SourceStrictness): string {
+  switch (strictness) {
+    case 'supporting':
+      return [
+        'SOURCE GROUNDING POLICY — SUPPORTING / SUPPLEMENTARY MATERIAL:',
+        '• Treat the provided material context and/or attached files as helpful supplementary reference alongside broader domain knowledge of the topic.',
+        '• You may integrate external standard concepts from the topic while naturally incorporating relevant examples or points from the provided sources.',
+      ].join('\n');
+
+    case 'prioritized':
+      return [
+        'SOURCE GROUNDING POLICY — PRIORITIZED PRIMARY REFERENCE:',
+        '• Strongly prioritize the facts, terminology, structure, and concepts present in the provided material context and/or attached files as the primary foundation for the quiz.',
+        '• You may only introduce light, strictly compatible background knowledge when needed to frame clear questions or distractors, never contradicting the provided sources.',
+      ].join('\n');
+
+    case 'strict_only':
+      return [
+        'SOURCE GROUNDING POLICY — STRICT SOURCE-ONLY (ZERO EXTERNAL KNOWLEDGE):',
+        '• Every single question, option/item, reference answer, hint, and explanation MUST be derived 100% EXCLUSIVELY from the provided material context and/or attached files.',
+        '• STRICTLY FORBIDDEN: Do NOT introduce facts, dates, formulas, terminology, or claims that are not explicitly stated or directly deducible from the attached material.',
+        '• If a detail is absent from the source material, do NOT invent or assume it from outside knowledge.',
+      ].join('\n');
+  }
+}
+
 export function buildQuizResponseSchema(quizType: QuizType): Record<string, unknown> {
   const baseQuestionProps: Record<string, unknown> = {
     id: { type: 'INTEGER' },
     question: { type: 'STRING' },
+    hint: { type: 'STRING' },
     explanation: { type: 'STRING' },
   };
 
-  const requiredQuestionFields = ['id', 'question', 'explanation'];
+  const requiredQuestionFields = ['id', 'question', 'hint', 'explanation'];
 
   if (quizType === 'multiple_choice') {
     baseQuestionProps.options = {
@@ -85,6 +135,29 @@ export function buildQuizResponseSchema(quizType: QuizType): Record<string, unkn
       type: 'BOOLEAN',
     };
     requiredQuestionFields.push('correctBoolean');
+  } else if (quizType === 'ordering') {
+    baseQuestionProps.orderingItems = {
+      type: 'ARRAY',
+      items: { type: 'STRING' },
+      minItems: 4,
+      maxItems: 6,
+    };
+    requiredQuestionFields.push('orderingItems');
+  } else if (quizType === 'matching') {
+    baseQuestionProps.matchingPairs = {
+      type: 'ARRAY',
+      minItems: 4,
+      maxItems: 5,
+      items: {
+        type: 'OBJECT',
+        properties: {
+          left: { type: 'STRING' },
+          right: { type: 'STRING' },
+        },
+        required: ['left', 'right'],
+      },
+    };
+    requiredQuestionFields.push('matchingPairs');
   } else {
     baseQuestionProps.referenceAnswer = { type: 'STRING' };
     baseQuestionProps.gradingRubric = {
@@ -116,21 +189,30 @@ export function buildQuizResponseSchema(quizType: QuizType): Record<string, unkn
 export function buildQuizGenerationPrompts(
   topic: string,
   materials: UploadedMaterial[],
-  config: QuizConfig
+  config: QuizConfig,
+  materialContext = ''
 ): BuiltQuizPrompt {
   const languageDirective =
     config.language === 'id'
-      ? 'LANGUAGE: Write ALL titles, summaries, questions, options, reference answers, grading rubrics, and explanations strictly in natural, clear, well-structured Indonesian (Bahasa Indonesia).'
-      : 'LANGUAGE: Write ALL titles, summaries, questions, options, reference answers, grading rubrics, and explanations strictly in clear, natural, well-structured English.';
+      ? 'LANGUAGE: Write ALL titles, summaries, questions, options/items, hints, reference answers, grading rubrics, and explanations strictly in natural, clear, well-structured Indonesian (Bahasa Indonesia).'
+      : 'LANGUAGE: Write ALL titles, summaries, questions, options/items, hints, reference answers, grading rubrics, and explanations strictly in clear, natural, well-structured English.';
+
+  const cleanContext = materialContext.trim();
+  const hasSources = cleanContext.length > 0 || materials.length > 0;
 
   const systemSections: string[] = [
     'You are QuizLab AI, an elite assessment architect and subject-matter educator.',
-    'Your task is to generate a high-quality, factually accurate, well-structured quiz strictly aligned with the user’s provided topic and/or attached multimodal/document materials.',
-    'Generate BOTH the quiz questions AND rich, thorough explanations in this single response.',
+    'Your task is to generate a high-quality, factually accurate, well-structured quiz aligned with the user’s provided topic, material context, and/or attached multimodal/document materials.',
+    'Generate the quiz questions, a concise non-spoiler `hint` (guiding the learner without giving away the answer), AND rich, thorough `explanation` in this single response.',
     'Use clean Markdown when helpful (inline `$...$` or display `$$...$$` LaTeX for math/science formulas, fenced code blocks for programming). Do not add redundant numbering prefixes like "1." inside the `question` field.',
     languageDirective,
     getQuizTypeInstruction(config.quizType),
   ];
+
+  // Apply source grounding policy whenever materialContext or uploaded files exist
+  if (hasSources) {
+    systemSections.push(getSourcePolicyDirective(config.sourceStrictness));
+  }
 
   // Difficulty: strictly omitted when null (default: ignored); strongly enforced when set (1-9)
   if (config.difficulty !== null) {
@@ -147,7 +229,9 @@ export function buildQuizGenerationPrompts(
   // Optional fields: strictly omitted when blank
   const writingStyle = config.writingStyle.trim();
   if (writingStyle.length > 0) {
-    systemSections.push(`WRITING STYLE & TONE DIRECTIVE:\nApply this style consistently across questions and explanations: ${writingStyle}`);
+    systemSections.push(
+      `WRITING STYLE & TONE DIRECTIVE:\nApply this style consistently across questions and explanations: ${writingStyle}`
+    );
   }
 
   const additionalInstructions = config.additionalInstructions.trim();
@@ -157,17 +241,23 @@ export function buildQuizGenerationPrompts(
 
   const restrictions = config.restrictions.trim();
   if (restrictions.length > 0) {
-    systemSections.push(`PROHIBITIONS & PREVENTIONS (STRICTLY FORBIDDEN — NEVER VIOLATE):\n${restrictions}`);
+    systemSections.push(
+      `PROHIBITIONS & PREVENTIONS (STRICTLY FORBIDDEN — NEVER VIOLATE):\n${restrictions}`
+    );
   }
 
   const userParts: string[] = [
     `Generate EXACTLY ${config.questionCount} unique, non-repetitive questions.`,
-    'Ensure each question tests a distinct concept or angle from the source material and includes a clear, comprehensive `explanation`.',
+    'Ensure each question tests a distinct concept or angle, includes a subtle `hint`, and includes a clear, comprehensive `explanation`.',
   ];
 
   const cleanTopic = topic.trim();
   if (cleanTopic.length > 0) {
-    userParts.push(`=== TOPIC / USER INPUT ===\n${cleanTopic}`);
+    userParts.push(`=== QUIZ TOPIC ===\n${cleanTopic}`);
+  }
+
+  if (cleanContext.length > 0) {
+    userParts.push(`=== MATERIAL CONTEXT (USER NOTES / REFERENCE TEXT) ===\n${cleanContext}`);
   }
 
   const extractedDocs = materials.filter((m) => !m.isNativeMultimodal && m.extractedText);
@@ -200,12 +290,73 @@ export function buildQuizGenerationPrompts(
   };
 }
 
+export function buildRemedialQuizPrompts(
+  result: QuizResult,
+  config: QuizConfig,
+  remedialCount: number
+): BuiltQuizPrompt {
+  const weakItems = result.quiz.questions
+    .map((q) => {
+      const ev = result.evaluations.find((e) => e.questionId === q.id);
+      return { question: q, evaluation: ev };
+    })
+    .filter(
+      ({ evaluation }) =>
+        !evaluation ||
+        evaluation.status === 'incorrect' ||
+        evaluation.status === 'partial' ||
+        evaluation.status === 'unanswered'
+    );
+
+  const remedialConfig: QuizConfig = {
+    ...config,
+    quizType: result.quiz.quizType,
+    language: result.quiz.language,
+    questionCount: remedialCount,
+  };
+
+  const base = buildQuizGenerationPrompts(result.quiz.title, [], remedialConfig, '');
+
+  const weaknessSummary = weakItems
+    .map(({ question, evaluation }, idx) => {
+      const score = evaluation?.score ?? 0;
+      const status = evaluation?.status ?? 'unanswered';
+      const feedback = evaluation?.feedback ?? '';
+      return [
+        `${idx + 1}. [Status: ${status}, Score: ${score}/100]`,
+        `   Original Question: ${question.question}`,
+        `   Concept Explanation: ${question.explanation}`,
+        feedback ? `   Learner Gap: ${feedback}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+    })
+    .join('\n\n');
+
+  const remedialDirective = [
+    'REMEDIAL ADAPTIVE DRILL OBJECTIVE:',
+    '• Design brand-new, fresh diagnostic questions that specifically target the learner’s demonstrated misconceptions and weak concepts listed below.',
+    '• Do NOT copy the original questions verbatim — reframe the concepts with new angles, examples, or scenarios so true mastery is tested.',
+    '• Title the quiz clearly as a focused remedial drill for this topic.',
+  ].join('\n');
+
+  return {
+    systemInstruction: `${base.systemInstruction}\n\n${remedialDirective}`,
+    userPrompt: [
+      `Generate EXACTLY ${remedialCount} targeted remedial questions based on the learner's missed/partial questions below.`,
+      `=== ORIGINAL QUIZ ===\nTitle: ${result.quiz.title}\nFinal Score: ${result.finalScore}/100`,
+      `=== WEAKNESSES & MISSED CONCEPTS ===\n${weaknessSummary}`,
+    ].join('\n\n'),
+    responseSchema: base.responseSchema,
+  };
+}
+
 export function buildEvaluationPrompts(
   quiz: GeneratedQuiz,
   answers: UserAnswerMap,
   config: QuizConfig
 ): BuiltEvaluationPrompt {
-  const isIndonesian = config.language === 'id';
+  const isIndonesian = quiz.language === 'id';
 
   const systemSections: string[] = [
     'You are QuizLab AI Grader, a fair, objective, and insightful academic evaluator.',
@@ -215,7 +366,7 @@ export function buildEvaluationPrompts(
     'Scoring rules per question:',
     '• `score`: integer from 0 to 100.',
     '• `status`: `"correct"` if score >= 80, `"partial"` if score is between 25 and 79, `"incorrect"` if score < 25.',
-    '• `feedback`: concise, constructive, specific feedback explaining what the learner got right and what was missing or inaccurate.',
+    '• `feedback`: concise, constructive, specific feedback (clean Markdown/LaTeX allowed when helpful) explaining what the learner got right and what was missing or inaccurate.',
     isIndonesian
       ? 'LANGUAGE: Write ALL `feedback` strictly in natural, encouraging, clear Indonesian (Bahasa Indonesia).'
       : 'LANGUAGE: Write ALL `feedback` strictly in natural, encouraging, clear English.',
@@ -230,7 +381,9 @@ export function buildEvaluationPrompts(
 
   const writingStyle = config.writingStyle.trim();
   if (writingStyle.length > 0) {
-    systemSections.push(`FEEDBACK STYLE HINT: Maintain a compatible tone (${writingStyle}) while remaining fair and objective.`);
+    systemSections.push(
+      `FEEDBACK STYLE HINT: Maintain a compatible tone (${writingStyle}) while remaining fair and objective.`
+    );
   }
 
   const itemsToGrade = quiz.questions
@@ -280,4 +433,17 @@ export function buildEvaluationPrompts(
     userPrompt,
     responseSchema,
   };
+}
+
+export function buildSingleQuestionEvaluationPrompt(
+  quiz: GeneratedQuiz,
+  question: QuizQuestion,
+  userAnswer: string,
+  config: QuizConfig
+): BuiltEvaluationPrompt {
+  const miniQuiz: GeneratedQuiz = {
+    ...quiz,
+    questions: [question],
+  };
+  return buildEvaluationPrompts(miniQuiz, { [question.id]: userAnswer }, config);
 }

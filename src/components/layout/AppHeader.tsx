@@ -1,4 +1,4 @@
-import { Moon, Sun } from 'lucide-react';
+import { History, Moon, Sun } from 'lucide-react';
 import { motion } from 'framer-motion';
 import type { AppStep } from '../../types/quiz';
 import type { ThemeMode } from '../../hooks/useTheme';
@@ -9,6 +9,8 @@ interface AppHeaderProps {
   onToggleTheme: () => void;
   onLogoClick?: () => void;
   canNavigateBackToIntake?: boolean;
+  historyCount?: number;
+  onOpenHistory?: () => void;
 }
 
 const STEP_LABELS: Array<{ id: AppStep; num: string; label: string }> = [
@@ -31,9 +33,12 @@ export function AppHeader({
   onToggleTheme,
   onLogoClick,
   canNavigateBackToIntake,
+  historyCount = 0,
+  onOpenHistory,
 }: AppHeaderProps) {
   const activeIdx = getActiveStepIndex(step);
   const isBusy = step === 'generating' || step === 'evaluating';
+  const canOpenHistory = !isBusy && step !== 'taking' && Boolean(onOpenHistory);
 
   return (
     <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/80 backdrop-blur-xl dark:border-zinc-800/80 dark:bg-zinc-950/80">
@@ -113,6 +118,23 @@ export function AppHeader({
           <span className="rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 font-mono text-[11px] font-medium text-zinc-600 md:hidden dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
             {STEP_LABELS[activeIdx].num} · {STEP_LABELS[activeIdx].label}
           </span>
+
+          {canOpenHistory && (
+            <button
+              type="button"
+              onClick={onOpenHistory}
+              aria-label="Buka riwayat kuis lokal"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200/90 bg-white px-2.5 text-xs font-medium text-zinc-700 transition-all hover:border-zinc-300 hover:text-zinc-950 active:scale-95 sm:px-3 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:text-zinc-50"
+            >
+              <History className="h-4 w-4 text-indigo-500" />
+              <span className="hidden sm:inline">Riwayat</span>
+              {historyCount > 0 && (
+                <span className="rounded-md bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300">
+                  {historyCount}
+                </span>
+              )}
+            </button>
+          )}
 
           <button
             type="button"

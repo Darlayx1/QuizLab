@@ -13,6 +13,7 @@ interface DesktopNavSidebarProps {
   remainingSeconds: number | null;
   elapsedSeconds: number;
   urgency: 'normal' | 'warning' | 'critical';
+  perQuestion?: boolean;
   onSelectIndex: (index: number) => void;
   onRequestSubmit: () => void;
 }
@@ -27,6 +28,7 @@ export function DesktopNavSidebar({
   remainingSeconds,
   elapsedSeconds,
   urgency,
+  perQuestion = false,
   onSelectIndex,
   onRequestSubmit,
 }: DesktopNavSidebarProps) {
@@ -47,6 +49,7 @@ export function DesktopNavSidebar({
           remainingSeconds={remainingSeconds}
           elapsedSeconds={elapsedSeconds}
           urgency={urgency}
+          perQuestion={perQuestion}
         />
       </div>
 

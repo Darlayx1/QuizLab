@@ -1,4 +1,5 @@
-const GEMINI_UPLOAD_ENDPOINT = 'https://generativelanguage.googleapis.com/upload/v1beta/files?uploadType=multipart';
+const GEMINI_UPLOAD_ENDPOINT =
+  'https://generativelanguage.googleapis.com/upload/v1beta/files?uploadType=multipart';
 const GEMINI_FILES_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
 export interface GeminiUploadedFileRef {
@@ -22,20 +23,45 @@ interface GeminiFileApiResponse {
   error?: { message?: string };
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function createAbortError(): Error {
+  const err = new Error('Proses dibatalkan oleh pengguna.');
+  err.name = 'AbortError';
+  return err;
+}
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) {
+    return Promise.reject(createAbortError());
+  }
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      window.clearTimeout(timer);
+      reject(createAbortError());
+    };
+    const timer = window.setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
 }
 
 /**
  * Uploads binary media (video, audio, large PDF/images) directly to Google Gemini Files API
  * using multipart/related so large files don't require base64 expansion in browser memory.
+ * Supports full AbortSignal cancellation during upload and media processing polling.
  */
 export async function uploadToGeminiFiles(
   file: File,
   mimeType: string,
   apiKey: string,
-  onStatus?: (message: string) => void
+  onStatus?: (message: string) => void,
+  signal?: AbortSignal
 ): Promise<GeminiUploadedFileRef> {
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
+
   const boundary = `quizlab_boundary_${Date.now()}_${Math.random().toString(36).slice(2)}`;
   const metadataJson = JSON.stringify({
     file: {
@@ -58,14 +84,23 @@ export async function uploadToGeminiFiles(
 
   onStatus?.(`Mengunggah ${file.name} ke Gemini Files API...`);
 
-  const uploadResponse = await fetch(GEMINI_UPLOAD_ENDPOINT, {
-    method: 'POST',
-    headers: {
-      'x-goog-api-key': apiKey.trim(),
-      'Content-Type': `multipart/related; boundary=${boundary}`,
-    },
-    body: bodyBlob,
-  });
+  let uploadResponse: Response;
+  try {
+    uploadResponse = await fetch(GEMINI_UPLOAD_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        'x-goog-api-key': apiKey.trim(),
+        'Content-Type': `multipart/related; boundary=${boundary}`,
+      },
+      body: bodyBlob,
+      signal,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw createAbortError();
+    }
+    throw err;
+  }
 
   if (!uploadResponse.ok) {
     let detail = '';
@@ -92,35 +127,58 @@ export async function uploadToGeminiFiles(
   let attempts = 0;
   const maxAttempts = 60;
 
-  while (state === 'PROCESSING' && attempts < maxAttempts) {
-    attempts += 1;
-    onStatus?.(`Memproses media "${file.name}" di server AI (${attempts * 2}d)...`);
-    await sleep(2000);
+  try {
+    while (state === 'PROCESSING' && attempts < maxAttempts) {
+      if (signal?.aborted) {
+        throw createAbortError();
+      }
+      attempts += 1;
+      onStatus?.(`Memproses media "${file.name}" di server AI (${attempts * 2}d)...`);
+      await sleep(2000, signal);
 
-    const pollRes = await fetch(`${GEMINI_FILES_BASE}/${fileInfo.name}`, {
-      method: 'GET',
-      headers: {
-        'x-goog-api-key': apiKey.trim(),
-      },
-    });
+      let pollRes: Response;
+      try {
+        pollRes = await fetch(`${GEMINI_FILES_BASE}/${fileInfo.name}`, {
+          method: 'GET',
+          headers: {
+            'x-goog-api-key': apiKey.trim(),
+          },
+          signal,
+        });
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          throw createAbortError();
+        }
+        throw err;
+      }
 
-    if (!pollRes.ok) {
-      throw new Error(`Gagal memeriksa status pemrosesan file "${file.name}" (HTTP ${pollRes.status}).`);
+      if (!pollRes.ok) {
+        throw new Error(
+          `Gagal memeriksa status pemrosesan file "${file.name}" (HTTP ${pollRes.status}).`
+        );
+      }
+
+      const pollData = (await pollRes.json()) as GeminiFileApiResponse;
+      const polledFile = pollData.file ?? pollData;
+      state = polledFile.state ?? 'ACTIVE';
+
+      if (state === 'FAILED') {
+        throw new Error(
+          `Gemini gagal memproses file media "${file.name}"${polledFile.error?.message ? `: ${polledFile.error.message}` : ''}.`
+        );
+      }
     }
-
-    const pollData = (await pollRes.json()) as GeminiFileApiResponse;
-    const polledFile = pollData.file ?? pollData;
-    state = polledFile.state ?? 'ACTIVE';
-
-    if (state === 'FAILED') {
-      throw new Error(
-        `Gemini gagal memproses file media "${file.name}"${polledFile.error?.message ? `: ${polledFile.error.message}` : ''}.`
-      );
-    }
+  } catch (err) {
+    // Best-effort cleanup if cancelled/failed after upload created a remote file
+    void deleteGeminiFile(fileInfo.name, apiKey);
+    throw err;
   }
 
   if (state !== 'ACTIVE') {
-    throw new Error(`Waktu pemrosesan file "${file.name}" habis. Coba gunakan ukuran file yang lebih kecil.`);
+    void deleteGeminiFile(fileInfo.name, apiKey);
+    throw new Error(
+      `Waktu pemrosesan file "${file.name}" habis. Coba gunakan ukuran file yang lebih kecil.`
+    );
   }
 
   return {
