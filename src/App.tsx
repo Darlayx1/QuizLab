@@ -21,6 +21,7 @@ import {
   clearAllQuizHistory,
   clearActiveSession,
   deleteQuizHistoryEntry,
+  findHistoryEntryForResult,
   loadActiveSession,
   loadConfigPrefs,
   loadQuizHistory,
@@ -553,9 +554,22 @@ export default function App() {
 
   const handleReconfigure = useCallback(() => {
     setError(null);
+    if (
+      result &&
+      !topic.trim() &&
+      !materialContext.trim() &&
+      materials.length === 0
+    ) {
+      setTopic(result.quiz.title);
+      setConfig((prev) => ({
+        ...prev,
+        ...result.config,
+        apiKey: prev.apiKey,
+      }));
+    }
     setStep('config');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  }, [result, topic, materialContext, materials.length]);
 
   const handleNewQuiz = useCallback(() => {
     setMaterials((prev) => {
@@ -720,9 +734,15 @@ export default function App() {
 
               {step === 'results' && result && (
                 <ResultPage
-                  key="step-results"
+                  key={`step-results-${result.quiz.createdAt}-${result.completedAt}`}
                   result={result}
+                  attempts={findHistoryEntryForResult(historyEntries, result)?.attempts ?? []}
                   canUseRemedialAi={config.apiKey.trim().length > 0}
+                  hasActiveSourceMaterials={
+                    topic.trim().length > 0 ||
+                    materialContext.trim().length > 0 ||
+                    materials.length > 0
+                  }
                   error={error}
                   onDismissError={() => setError(null)}
                   onRetake={handleRetake}

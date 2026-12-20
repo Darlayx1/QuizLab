@@ -1,4 +1,5 @@
 import type {
+  GeneratedQuiz,
   PersistedSessionState,
   QuizAttemptSummary,
   QuizConfig,
@@ -88,13 +89,23 @@ function persistHistory(entries: QuizHistoryEntry[]): void {
   }
 }
 
-function buildHistoryId(result: QuizResult): string {
-  return `quiz-${result.quiz.createdAt}-${result.quiz.quizType}`;
+export function getQuizHistoryId(
+  quiz: Pick<GeneratedQuiz, 'createdAt' | 'quizType'>
+): string {
+  return `quiz-${quiz.createdAt}-${quiz.quizType}`;
+}
+
+export function findHistoryEntryForResult(
+  entries: QuizHistoryEntry[],
+  result: QuizResult
+): QuizHistoryEntry | null {
+  const id = getQuizHistoryId(result.quiz);
+  return entries.find((entry) => entry.id === id) ?? null;
 }
 
 export function recordQuizResultToHistory(result: QuizResult): QuizHistoryEntry[] {
   const existing = loadQuizHistory();
-  const id = buildHistoryId(result);
+  const id = getQuizHistoryId(result.quiz);
 
   const { apiKey: _omitKey, ...configSnapshot } = result.config;
   const sanitizedResult: QuizResult = {

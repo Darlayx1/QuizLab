@@ -385,17 +385,90 @@ export async function gradeQuizSubmission(params: {
   });
 }
 
+export type ScoreTone = 'emerald' | 'indigo' | 'sky' | 'amber' | 'rose';
+
+export interface ScorePredicate {
+  label: string;
+  feedback: string;
+  tone: ScoreTone;
+}
+
 export function getScorePredicate(
   score: number,
   language: QuizLanguage = 'id'
-): {
-  label: string;
-  tone: 'emerald' | 'indigo' | 'amber' | 'rose';
-} {
+): ScorePredicate {
   const isEn = language === 'en';
-  if (score >= 90) return { label: isEn ? 'Outstanding' : 'Istimewa', tone: 'emerald' };
-  if (score >= 75) return { label: isEn ? 'Very Good' : 'Sangat Baik', tone: 'indigo' };
-  if (score >= 60) return { label: isEn ? 'Good' : 'Baik', tone: 'indigo' };
-  if (score >= 45) return { label: isEn ? 'Fair' : 'Cukup', tone: 'amber' };
-  return { label: isEn ? 'Needs Practice' : 'Perlu Latihan', tone: 'rose' };
+  if (score >= 90) {
+    return {
+      label: isEn ? 'Outstanding' : 'Istimewa',
+      feedback: isEn
+        ? 'Exceptional mastery with consistent accuracy across almost every item.'
+        : 'Penguasaan materi luar biasa dan sangat konsisten di hampir seluruh butir.',
+      tone: 'emerald',
+    };
+  }
+  if (score >= 75) {
+    return {
+      label: isEn ? 'Very Good' : 'Sangat Baik',
+      feedback: isEn
+        ? 'Strong command of the core concepts; review a few details to reach full mastery.'
+        : 'Pemahaman inti sudah kuat; tinjau sedikit catatan untuk mencapai penguasaan penuh.',
+      tone: 'indigo',
+    };
+  }
+  if (score >= 60) {
+    return {
+      label: isEn ? 'Good' : 'Baik',
+      feedback: isEn
+        ? 'Solid foundation is in place, with a few concepts worth sharpening.'
+        : 'Dasar konsep sudah terbentuk, namun beberapa bagian masih perlu dipertajam.',
+      tone: 'sky',
+    };
+  }
+  if (score >= 45) {
+    return {
+      label: isEn ? 'Fair' : 'Cukup',
+      feedback: isEn
+        ? 'Partial grasp of the material; focus practice on the items that missed the mark.'
+        : 'Sebagian konsep telah dipahami; fokuskan latihan pada soal yang belum tepat.',
+      tone: 'amber',
+    };
+  }
+  return {
+    label: isEn ? 'Needs Practice' : 'Perlu Latihan',
+    feedback: isEn
+      ? 'Key gaps remain—walk through the explanations and try Remedial AI to build mastery.'
+      : 'Masih banyak celah pemahaman—pelajari pembahasan dan coba Remedial AI untuk memperkuat dasar.',
+    tone: 'rose',
+  };
+}
+
+export function getScoreToneBadgeClass(tone: ScoreTone): string {
+  switch (tone) {
+    case 'emerald':
+      return 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300';
+    case 'indigo':
+      return 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300';
+    case 'sky':
+      return 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300';
+    case 'amber':
+      return 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300';
+    case 'rose':
+      return 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300';
+  }
+}
+
+export function getScoreToneBarClass(tone: ScoreTone): string {
+  switch (tone) {
+    case 'emerald':
+      return 'bg-emerald-500';
+    case 'indigo':
+      return 'bg-indigo-500';
+    case 'sky':
+      return 'bg-sky-500';
+    case 'amber':
+      return 'bg-amber-500';
+    case 'rose':
+      return 'bg-rose-500';
+  }
 }

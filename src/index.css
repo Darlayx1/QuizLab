@@ -108,6 +108,16 @@
   font-size: 0.96875rem;
   line-height: 1.72;
   color: inherit;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.quiz-prose-compact {
+  line-height: 1.55;
+}
+
+.quiz-prose-compact p {
+  margin-bottom: 0;
 }
 
 .quiz-prose p {
@@ -169,7 +179,7 @@
 .quiz-prose table {
   width: 100%;
   border-collapse: collapse;
-  margin: 0.75em 0;
+  margin: 0;
   font-size: 0.9em;
 }
 
@@ -178,6 +188,30 @@
   border: 1px solid var(--border-hairline);
   padding: 0.5rem 0.75rem;
   text-align: left;
+  white-space: normal;
+}
+
+.quiz-prose .quiz-table-scroll table {
+  min-width: max-content;
+}
+
+.quiz-prose .quiz-table-scroll tr:first-child th,
+.quiz-prose .quiz-table-scroll tr:first-child td {
+  border-top: 0;
+}
+
+.quiz-prose .quiz-table-scroll tr:last-child td {
+  border-bottom: 0;
+}
+
+.quiz-prose .quiz-table-scroll th:first-child,
+.quiz-prose .quiz-table-scroll td:first-child {
+  border-left: 0;
+}
+
+.quiz-prose .quiz-table-scroll th:last-child,
+.quiz-prose .quiz-table-scroll td:last-child {
+  border-right: 0;
 }
 
 .quiz-prose th {
@@ -209,5 +243,36 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  html,
+  body,
+  .studio-backdrop,
+  .dark .studio-backdrop {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #09090b !important;
+  }
+
+  .print-hidden {
+    display: none !important;
+  }
+
+  .print-force-open {
+    display: block !important;
+    height: auto !important;
+    opacity: 1 !important;
+    overflow: visible !important;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }

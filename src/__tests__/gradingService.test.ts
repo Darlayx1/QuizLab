@@ -157,5 +157,14 @@ describe('gradingService', () => {
     expect(getScorePredicate(result.finalScore, 'id').label).toBe('Sangat Baik');
     expect(getScorePredicate(result.finalScore, 'en').label).toBe('Very Good');
     expect(getScorePredicate(95, 'en').label).toBe('Outstanding');
+
+    // Distinct 5-tier score tones and localized contextual feedback
+    expect(getScorePredicate(95, 'id').tone).toBe('emerald');
+    expect(getScorePredicate(80, 'id').tone).toBe('indigo');
+    expect(getScorePredicate(65, 'id').tone).toBe('sky');
+    expect(getScorePredicate(50, 'id').tone).toBe('amber');
+    expect(getScorePredicate(30, 'id').tone).toBe('rose');
+    expect(getScorePredicate(65, 'id').feedback.length).toBeGreaterThan(10);
+    expect(getScorePredicate(65, 'en').feedback.length).toBeGreaterThan(10);
   });
 });

@@ -11,6 +11,8 @@ export function ToastBanner({ message, onDismiss }: ToastBannerProps) {
     <AnimatePresence>
       {message && (
         <motion.div
+          role="alert"
+          aria-live="assertive"
           initial={{ opacity: 0, y: -12 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -12 }}
@@ -23,7 +25,7 @@ export function ToastBanner({ message, onDismiss }: ToastBannerProps) {
             type="button"
             onClick={onDismiss}
             aria-label="Tutup pesan"
-            className="rounded-lg p-1 text-rose-500 transition-colors hover:bg-rose-100 dark:hover:bg-rose-900/50"
+            className="rounded-lg p-1 text-rose-600 transition-colors hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 dark:text-rose-400 dark:hover:bg-rose-900/50"
           >
             <X className="h-4 w-4" />
           </button>

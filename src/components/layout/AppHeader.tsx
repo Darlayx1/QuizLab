@@ -41,14 +41,14 @@ export function AppHeader({
   const canOpenHistory = !isBusy && step !== 'taking' && Boolean(onOpenHistory);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/80 backdrop-blur-xl dark:border-zinc-800/80 dark:bg-zinc-950/80">
+    <header className="print-hidden sticky top-0 z-30 border-b border-zinc-200/80 bg-white/80 backdrop-blur-xl dark:border-zinc-800/80 dark:bg-zinc-950/80">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:h-16 sm:px-6">
         {/* Brand Identity */}
         <button
           type="button"
           onClick={canNavigateBackToIntake && !isBusy ? onLogoClick : undefined}
           disabled={!canNavigateBackToIntake || isBusy}
-          className="group flex items-center gap-2.5 text-left focus:outline-none disabled:cursor-default"
+          className="group flex items-center gap-2.5 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-default"
         >
           <span className="relative flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-950 text-white shadow-sm transition-transform duration-200 group-hover:scale-[1.03] dark:bg-white dark:text-zinc-950">
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none">
@@ -124,7 +124,7 @@ export function AppHeader({
               type="button"
               onClick={onOpenHistory}
               aria-label="Buka riwayat kuis lokal"
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200/90 bg-white px-2.5 text-xs font-medium text-zinc-700 transition-all hover:border-zinc-300 hover:text-zinc-950 active:scale-95 sm:px-3 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:text-zinc-50"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200/90 bg-white px-2.5 text-xs font-medium text-zinc-700 transition-all hover:border-zinc-300 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 active:scale-95 sm:px-3 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:text-zinc-50"
             >
               <History className="h-4 w-4 text-indigo-500" />
               <span className="hidden sm:inline">Riwayat</span>
@@ -140,7 +140,7 @@ export function AppHeader({
             type="button"
             onClick={onToggleTheme}
             aria-label={theme === 'light' ? 'Aktifkan mode gelap' : 'Aktifkan mode terang'}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200/90 bg-white text-zinc-600 transition-all hover:border-zinc-300 hover:text-zinc-950 active:scale-95 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200/90 bg-white text-zinc-600 transition-all hover:border-zinc-300 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 active:scale-95 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
           >
             {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
           </button>

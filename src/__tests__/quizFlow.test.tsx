@@ -230,6 +230,7 @@ describe('IntakePage, ConfigPage, Adaptive QuizTakingPage, ResultPage & History'
       timedOut: false,
     });
 
+    setViewport(1440, 900);
     render(
       <ResultPage
         result={result}
@@ -240,9 +241,11 @@ describe('IntakePage, ConfigPage, Adaptive QuizTakingPage, ResultPage & History'
       />
     );
 
-    expect(screen.getByText('50')).toBeInTheDocument();
+    expect(screen.getAllByText('50').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50');
+    expect(screen.getByRole('complementary', { name: /peta pertanyaan/i })).toBeInTheDocument();
     expect(screen.getAllByText(/sebagian tepat/i).length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByRole('button', { name: /ulangi salah/i })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /latih belum tepat/i }).length).toBeGreaterThanOrEqual(1);
 
     // Verify local history recording & analytics
     clearAllQuizHistory();
@@ -252,5 +255,219 @@ describe('IntakePage, ConfigPage, Adaptive QuizTakingPage, ResultPage & History'
     const stats = computeHistoryAnalytics(entries);
     expect(stats.totalQuizzes).toBe(1);
     expect(stats.averageScore).toBe(50);
+  });
+
+  it('renders Markdown/KaTeX in Ordering, Matching, Rubric and wraps Markdown tables in horizontal scroll', () => {
+    setViewport(1440, 900);
+    const orderingQuiz: GeneratedQuiz = {
+      title: 'Optimasi Numerik',
+      summary: 'Urutkan langkah gradient descent.',
+      quizType: 'ordering',
+      language: 'id',
+      createdAt: 1700000002222,
+      questions: [
+        {
+          id: 1,
+          question: '| Metode | Kompleksitas |\n| --- | --- |\n| GD | O(n) |',
+          orderingItems: ['Inisialisasi **vektor** $x_0$', 'Hitung gradien $\\nabla f(x)$'],
+          explanation: 'Dimulai dari inisialisasi lalu hitung gradien.',
+        },
+      ],
+    };
+
+    const answers = { 1: [1, 0] };
+    const evaluations = evaluateObjectiveQuiz(orderingQuiz, answers);
+    const result = aggregateQuizResult({
+      quiz: orderingQuiz,
+      config: { ...DEFAULT_QUIZ_CONFIG, quizType: 'ordering' },
+      answers,
+      evaluations,
+      elapsedSeconds: 30,
+      timedOut: false,
+    });
+
+    const { container } = render(
+      <ResultPage
+        result={result}
+        onRetake={vi.fn()}
+        onReconfigure={vi.fn()}
+        onNewQuiz={vi.fn()}
+      />
+    );
+
+    // Table wrapped in scrollable container
+    expect(container.querySelector('.quiz-table-scroll table')).toBeInTheDocument();
+    // Markdown bold and KaTeX rendered inside ordering items (no raw **vektor**)
+    expect(container.querySelectorAll('strong').length).toBeGreaterThan(0);
+    expect(container.querySelectorAll('.katex').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/\*\*vektor\*\*/)).not.toBeInTheDocument();
+    // Misplaced item shows correct-position hint
+    expect(screen.getByText(/seharusnya #2/i)).toBeInTheDocument();
+  });
+
+  it('localizes the entire ResultPage to English without stray Indonesian labels', () => {
+    setViewport(1440, 900);
+    const enQuiz: GeneratedQuiz = {
+      title: 'Linear Algebra Essentials',
+      summary: 'Core matrix and eigenvalue concepts.',
+      quizType: 'true_false',
+      language: 'en',
+      createdAt: 1700000003333,
+      questions: [
+        {
+          id: 1,
+          question: 'Every orthogonal matrix has determinant 1 or -1.',
+          correctBoolean: true,
+          explanation: 'Because $Q^T Q = I$, $\\det(Q)^2 = 1$.',
+        },
+        {
+          id: 2,
+          question: 'All square matrices are invertible.',
+          correctBoolean: false,
+          explanation: 'Singular matrices with determinant 0 are not invertible.',
+        },
+      ],
+    };
+
+    const answers = { 1: true, 2: null };
+    const evaluations = evaluateObjectiveQuiz(enQuiz, answers);
+    const result = aggregateQuizResult({
+      quiz: enQuiz,
+      config: { ...DEFAULT_QUIZ_CONFIG, quizType: 'true_false', language: 'en' },
+      answers,
+      evaluations,
+      elapsedSeconds: 60,
+      timedOut: true,
+    });
+
+    render(
+      <ResultPage
+        result={result}
+        attempts={[
+          {
+            completedAt: result.completedAt,
+            finalScore: 50,
+            correctCount: 1,
+            partialCount: 0,
+            incorrectCount: 0,
+            unansweredCount: 1,
+            elapsedSeconds: 60,
+            timedOut: true,
+          },
+          {
+            completedAt: result.completedAt - 10000,
+            finalScore: 30,
+            correctCount: 0,
+            partialCount: 0,
+            incorrectCount: 2,
+            unansweredCount: 0,
+            elapsedSeconds: 80,
+            timedOut: false,
+          },
+        ]}
+        onRetake={vi.fn()}
+        onDrillWrong={vi.fn()}
+        onReconfigure={vi.fn()}
+        onNewQuiz={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('True or False')).toBeInTheDocument();
+    expect(screen.getByText('Time Up (Auto-Submit)')).toBeInTheDocument();
+    expect(screen.getByText(/\+20 vs previous/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /retake quiz/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /print \/ pdf/i })).toBeInTheDocument();
+    // Ensure zero stray Indonesian strings leaked into English UI
+    expect(screen.queryByText('Kosong')).not.toBeInTheDocument();
+    expect(screen.queryByText('Durasi')).not.toBeInTheDocument();
+    expect(screen.queryByText('Kerjakan Ulang')).not.toBeInTheDocument();
+    expect(screen.queryByText(/peta ringkasan/i)).not.toBeInTheDocument();
+  });
+
+  it('hides AI feedback box for unanswered essays, resets stale filter on new result, and confirms New Quiz when sources exist', () => {
+    setViewport(1440, 900);
+    const essayQuiz: GeneratedQuiz = {
+      title: 'Esai Sejarah',
+      summary: 'Analisis peristiwa penting.',
+      quizType: 'essay',
+      language: 'id',
+      createdAt: 1700000004444,
+      questions: [
+        {
+          id: 1,
+          question: 'Jelaskan dampak Revolusi Industri.',
+          referenceAnswer: 'Urbanisasi dan mekanisasi produksi.',
+          gradingRubric: ['Menyebutkan **urbanisasi**', 'Menyebutkan mekanisasi'],
+          explanation: 'Revolusi Industri mengubah struktur sosial dan ekonomi.',
+        },
+      ],
+    };
+
+    const essayResult = aggregateQuizResult({
+      quiz: essayQuiz,
+      config: { ...DEFAULT_QUIZ_CONFIG, quizType: 'essay' },
+      answers: { 1: null },
+      evaluations: [
+        {
+          questionId: 1,
+          score: 0,
+          status: 'unanswered',
+          feedback: 'Pertanyaan ini tidak dijawab.',
+        },
+      ],
+      elapsedSeconds: 15,
+      timedOut: false,
+    });
+
+    const onNewQuiz = vi.fn();
+    const { rerender } = render(
+      <ResultPage
+        result={essayResult}
+        hasActiveSourceMaterials={true}
+        onRetake={vi.fn()}
+        onReconfigure={vi.fn()}
+        onNewQuiz={onNewQuiz}
+      />
+    );
+
+    // AI feedback box should NOT render for unanswered essay, while rubric remains visible
+    expect(screen.queryByText(/evaluasi & umpan balik ai/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/poin rubrik penilaian/i)).toBeInTheDocument();
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
+
+    // Clicking "Kuis Baru" opens ConfirmModal instead of immediately wiping sources
+    fireEvent.click(screen.getByRole('button', { name: /kuis baru/i }));
+    expect(onNewQuiz).not.toHaveBeenCalled();
+    expect(screen.getByText(/mulai kuis baru dari awal/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /ya, mulai kuis baru/i }));
+    expect(onNewQuiz).toHaveBeenCalledTimes(1);
+
+    // Filter on partial, then switch to a different MC result -> stale filter must reset to 'all'
+    fireEvent.click(screen.getByRole('button', { name: /sebagian tepat/i, pressed: false }));
+    expect(screen.getByText(/tidak ada pertanyaan pada kategori filter ini/i)).toBeInTheDocument();
+
+    const mcEvaluations = evaluateObjectiveQuiz(mockQuiz, { 1: 1, 2: 2 });
+    const mcResult = aggregateQuizResult({
+      quiz: mockQuiz,
+      config: DEFAULT_QUIZ_CONFIG,
+      answers: { 1: 1, 2: 2 },
+      evaluations: mcEvaluations,
+      elapsedSeconds: 45,
+      timedOut: false,
+    });
+
+    rerender(
+      <ResultPage
+        result={mcResult}
+        hasActiveSourceMaterials={false}
+        onRetake={vi.fn()}
+        onReconfigure={vi.fn()}
+        onNewQuiz={onNewQuiz}
+      />
+    );
+
+    // Stale filter reset: MC questions are immediately visible, and binary MC hides redundant "Nilai: 100/100"
+    expect(screen.getByText(/hukum pertama termodinamika/i)).toBeInTheDocument();
+    expect(screen.queryByText(/nilai:\s*100\/100/i)).not.toBeInTheDocument();
   });
 });

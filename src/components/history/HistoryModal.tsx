@@ -14,6 +14,11 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { QUIZ_TYPES, getQuizTypeMeta } from '../../constants/presets';
 import { formatDurationClock } from '../../hooks/useQuizTimer';
+import {
+  getScorePredicate,
+  getScoreToneBadgeClass,
+  getScoreToneBarClass,
+} from '../../services/gradingService';
 import { computeHistoryAnalytics } from '../../services/storageService';
 import type { QuizHistoryEntry, QuizType } from '../../types/quiz';
 
@@ -184,13 +189,9 @@ export function HistoryModal({
                             key={idx}
                             title={`Skor: ${s}`}
                             style={{ height: `${Math.max(15, Math.min(100, s))}%` }}
-                            className={`flex-1 rounded-xs transition-all ${
-                              s >= 80
-                                ? 'bg-emerald-500'
-                                : s >= 55
-                                  ? 'bg-indigo-500'
-                                  : 'bg-amber-500'
-                            }`}
+                            className={`flex-1 rounded-xs transition-all ${getScoreToneBarClass(
+                              getScorePredicate(s).tone
+                            )}`}
                           />
                         ))}
                       </div>
@@ -236,12 +237,9 @@ export function HistoryModal({
                         const last = entry.lastResult;
                         const wrongCount =
                           last.incorrectCount + last.partialCount + last.unansweredCount;
-                        const scoreColor =
-                          last.finalScore >= 80
-                            ? 'text-emerald-600 bg-emerald-50 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30'
-                            : last.finalScore >= 55
-                              ? 'text-indigo-600 bg-indigo-50 border-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/30'
-                              : 'text-amber-700 bg-amber-50 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30';
+                        const scoreColor = getScoreToneBadgeClass(
+                          getScorePredicate(last.finalScore).tone
+                        );
 
                         return (
                           <div
