@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   classifyMaterial,
   formatFileSize,
+  getFileFingerprint,
+  isSupportedMaterialFile,
   MAX_EXTRACTED_CHARS,
   processUploadedFile,
 } from '../services/fileProcessor';
@@ -94,5 +96,23 @@ describe('fileProcessor', () => {
     expect(formatFileSize(512)).toBe('512 B');
     expect(formatFileSize(2048)).toBe('2.0 KB');
     expect(formatFileSize(5 * 1024 * 1024)).toBe('5.0 MB');
+  });
+
+  it('rejects unsupported binary files cleanly and generates deterministic fingerprints', async () => {
+    const unsupported = new File(['MZ\x90\x00'], 'installer.exe', {
+      type: 'application/octet-stream',
+      lastModified: 1700000000000,
+    });
+    expect(isSupportedMaterialFile(unsupported)).toBe(false);
+
+    const processed = await processUploadedFile(unsupported);
+    expect(processed.status).toBe('error');
+    expect(processed.errorMessage).toMatch(/belum didukung/i);
+
+    const dup = new File(['MZ\x90\x00'], 'INSTALLER.exe', {
+      type: 'application/octet-stream',
+      lastModified: 1700000000000,
+    });
+    expect(getFileFingerprint(unsupported)).toBe(getFileFingerprint(dup));
   });
 });

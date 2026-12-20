@@ -86,10 +86,13 @@ function renderTaking(overrides: Partial<Parameters<typeof QuizTakingPage>[0]> =
 describe('IntakePage, ConfigPage, Adaptive QuizTakingPage, ResultPage & History', () => {
   it('shows dynamic source policy selector on IntakePage when materialContext is filled', () => {
     const onSourceStrictnessChange = vi.fn();
-    render(
+    const onTopicChange = vi.fn();
+    const onContinue = vi.fn();
+
+    const { container } = render(
       <IntakePage
         topic="Biologi"
-        onTopicChange={vi.fn()}
+        onTopicChange={onTopicChange}
         materialContext="Fotosintesis terjadi pada kloroplas."
         onMaterialContextChange={vi.fn()}
         sourceStrictness="prioritized"
@@ -97,14 +100,73 @@ describe('IntakePage, ConfigPage, Adaptive QuizTakingPage, ResultPage & History'
         materials={[]}
         onAddFiles={vi.fn()}
         onRemoveMaterial={vi.fn()}
+        onContinue={onContinue}
+      />
+    );
+
+    // Semantic heading structure (h1 + h2 cards) and readiness progress gauge
+    expect(container.querySelectorAll('h1').length).toBe(1);
+    expect(container.querySelectorAll('h2').length).toBeGreaterThanOrEqual(4);
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuemax', '4');
+
+    // Accurate dynamic detection badge (context only -> "Catatan Terdeteksi", NOT "Konteks & File")
+    expect(screen.getByText(/cakupan penggunaan sumber materi/i)).toBeInTheDocument();
+    expect(screen.getByText('Catatan Terdeteksi')).toBeInTheDocument();
+    expect(screen.queryByText(/konteks & file terdeteksi/i)).not.toBeInTheDocument();
+
+    // Accessible radiogroup with roving tabIndex and keyboard arrow navigation
+    const prioritizedBtn = screen.getByRole('radio', { name: /referensi diprioritaskan/i });
+    const strictBtn = screen.getByRole('radio', { name: /hanya dari sumber ini/i });
+    expect(prioritizedBtn).toHaveAttribute('tabindex', '0');
+    expect(strictBtn).toHaveAttribute('tabindex', '-1');
+
+    fireEvent.keyDown(prioritizedBtn, { key: 'ArrowRight' });
+    expect(onSourceStrictnessChange).toHaveBeenCalledWith('strict_only');
+
+    fireEvent.click(strictBtn);
+    expect(onSourceStrictnessChange).toHaveBeenCalledWith('strict_only');
+
+    // Starter Quest 1-click fills topic
+    fireEvent.click(screen.getByRole('button', { name: /termodinamika/i }));
+    expect(onTopicChange).toHaveBeenCalledWith('Termodinamika Hukum I & II');
+
+    // Power-user Ctrl+Enter shortcut advances when ready
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+    expect(onContinue).toHaveBeenCalledTimes(1);
+  });
+
+  it('surfaces error-file blocker guidance clearly on IntakePage when only failed files exist', () => {
+    const failedFile = new File(['bad'], 'rusak.exe', { type: 'application/octet-stream' });
+    render(
+      <IntakePage
+        topic=""
+        onTopicChange={vi.fn()}
+        materialContext=""
+        onMaterialContextChange={vi.fn()}
+        sourceStrictness="prioritized"
+        onSourceStrictnessChange={vi.fn()}
+        materials={[
+          {
+            id: 'err-1',
+            file: failedFile,
+            name: 'rusak.exe',
+            size: 120,
+            mimeType: 'application/octet-stream',
+            category: 'text',
+            isNativeMultimodal: false,
+            status: 'error',
+            errorMessage: 'Format file ".exe" belum didukung.',
+          },
+        ]}
+        onAddFiles={vi.fn()}
+        onRemoveMaterial={vi.fn()}
         onContinue={vi.fn()}
       />
     );
 
-    expect(screen.getByText(/cakupan penggunaan sumber materi/i)).toBeInTheDocument();
-    const strictBtn = screen.getByRole('radio', { name: /hanya dari sumber ini/i });
-    fireEvent.click(strictBtn);
-    expect(onSourceStrictnessChange).toHaveBeenCalledWith('strict_only');
+    expect(screen.getByText(/format file "\.exe" belum didukung/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/1 file gagal dibaca/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole('button', { name: /lanjut ke konfigurasi/i })).toBeDisabled();
   });
 
   it('opens compact QuizTypePickerModal with 6 types and exposes per-question duration for Sequential mode', () => {

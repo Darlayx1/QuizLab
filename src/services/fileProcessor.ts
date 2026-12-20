@@ -1,4 +1,11 @@
+import { ACCEPTED_FILE_EXTENSIONS } from '../constants/presets';
 import type { MaterialCategory, UploadedMaterial } from '../types/quiz';
+
+const ACCEPTED_EXT_SET = new Set(
+  ACCEPTED_FILE_EXTENSIONS.split(',').map((ext) => ext.trim().replace(/^\./, '').toLowerCase())
+);
+
+export const MAX_FILE_SIZE_BYTES = 100 * 1024 * 1024; // 100 MB safety ceiling
 
 const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'heic', 'heif']);
 const VIDEO_EXTS = new Set(['mp4', 'webm', 'mov', 'avi', 'mkv', 'mpeg', 'mpg', '3gp', 'flv', 'm4v']);
@@ -47,6 +54,39 @@ const EXT_MIME_MAP: Record<string, string> = {
 };
 
 export const MAX_EXTRACTED_CHARS = 250_000;
+
+export function getFileFingerprint(
+  file: Pick<File, 'name' | 'size' | 'lastModified'>
+): string {
+  return `${file.name.toLowerCase()}::${file.size}::${file.lastModified}`;
+}
+
+export function isSupportedMaterialFile(file: Pick<File, 'name' | 'type'>): boolean {
+  const ext = getFileExtension(file.name);
+  if (ext && ACCEPTED_EXT_SET.has(ext)) {
+    return true;
+  }
+  const mime = (file.type || '').toLowerCase().trim();
+  if (!mime) return false;
+  if (
+    mime.startsWith('image/') ||
+    mime.startsWith('video/') ||
+    mime.startsWith('audio/') ||
+    mime.startsWith('text/')
+  ) {
+    return true;
+  }
+  return (
+    mime === 'application/pdf' ||
+    mime === 'application/json' ||
+    mime === 'application/xml' ||
+    mime === 'application/rtf' ||
+    mime.includes('wordprocessing') ||
+    mime.includes('presentation') ||
+    mime.includes('spreadsheet') ||
+    mime.includes('opendocument')
+  );
+}
 
 export function getFileExtension(filename: string): string {
   const parts = filename.toLowerCase().split('.');
@@ -271,6 +311,34 @@ export async function processUploadedFile(file: File): Promise<UploadedMaterial>
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
   const { category, isNativeMultimodal, mimeType } = classifyMaterial(file);
   const ext = getFileExtension(file.name);
+
+  if (!isSupportedMaterialFile(file)) {
+    return {
+      id,
+      file,
+      name: file.name,
+      size: file.size,
+      mimeType,
+      category,
+      isNativeMultimodal: false,
+      status: 'error',
+      errorMessage: `Format file ${ext ? `".${ext}"` : 'ini'} belum didukung. Gunakan gambar, video, audio, PDF, dokumen Office, atau teks/kode.`,
+    };
+  }
+
+  if (file.size > MAX_FILE_SIZE_BYTES) {
+    return {
+      id,
+      file,
+      name: file.name,
+      size: file.size,
+      mimeType,
+      category,
+      isNativeMultimodal: false,
+      status: 'error',
+      errorMessage: `Ukuran file ${formatFileSize(file.size)} melebihi batas 100 MB. Kompres atau potong file terlebih dahulu.`,
+    };
+  }
 
   let previewUrl: string | undefined;
   if (category === 'image') {

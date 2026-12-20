@@ -8,7 +8,9 @@ interface AppHeaderProps {
   theme: ThemeMode;
   onToggleTheme: () => void;
   onLogoClick?: () => void;
+  onNavigateToConfig?: () => void;
   canNavigateBackToIntake?: boolean;
+  canNavigateToConfig?: boolean;
   historyCount?: number;
   onOpenHistory?: () => void;
 }
@@ -32,7 +34,9 @@ export function AppHeader({
   theme,
   onToggleTheme,
   onLogoClick,
+  onNavigateToConfig,
   canNavigateBackToIntake,
+  canNavigateToConfig,
   historyCount = 0,
   onOpenHistory,
 }: AppHeaderProps) {
@@ -72,32 +76,54 @@ export function AppHeader({
           </div>
         </button>
 
-        {/* Minimalist Step Indicator (Desktop) */}
+        {/* Interactive Step Indicator (Desktop) */}
         <nav aria-label="Tahapan kuis" className="hidden items-center gap-1 lg:flex">
           {STEP_LABELS.map((item, idx) => {
             const isCurrent = idx === activeIdx;
             const isCompleted = idx < activeIdx;
+            const canClickIntake =
+              item.id === 'intake' && !isCurrent && Boolean(canNavigateBackToIntake) && !isBusy && Boolean(onLogoClick);
+            const canClickConfig =
+              item.id === 'config' && !isCurrent && Boolean(canNavigateToConfig) && !isBusy && Boolean(onNavigateToConfig);
+            const isClickable = canClickIntake || canClickConfig;
+
+            const content = (
+              <>
+                {isCurrent && (
+                  <motion.span
+                    layoutId="header-step-pill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 -z-10 rounded-full bg-zinc-100 ring-1 ring-zinc-200/80 dark:bg-zinc-800/90 dark:ring-zinc-700/80"
+                  />
+                )}
+                <span className="font-mono text-[10px] opacity-75">{item.num}</span>
+                <span>{item.label}</span>
+              </>
+            );
+
+            const baseStepClass = `relative flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+              isCurrent
+                ? 'font-semibold text-zinc-950 dark:text-zinc-50'
+                : isCompleted
+                  ? 'text-indigo-600 dark:text-indigo-400'
+                  : isClickable
+                    ? 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800/70 dark:hover:text-zinc-50'
+                    : 'text-zinc-400 dark:text-zinc-600'
+            }`;
+
             return (
               <div key={item.id} className="flex items-center">
-                <div
-                  className={`relative flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                    isCurrent
-                      ? 'text-zinc-950 dark:text-zinc-50'
-                      : isCompleted
-                        ? 'text-indigo-600 dark:text-indigo-400'
-                        : 'text-zinc-400 dark:text-zinc-600'
-                  }`}
-                >
-                  {isCurrent && (
-                    <motion.span
-                      layoutId="header-step-pill"
-                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                      className="absolute inset-0 -z-10 rounded-full bg-zinc-100 dark:bg-zinc-800/90"
-                    />
-                  )}
-                  <span className="font-mono text-[10px] opacity-75">{item.num}</span>
-                  <span>{item.label}</span>
-                </div>
+                {isClickable ? (
+                  <button
+                    type="button"
+                    onClick={canClickIntake ? onLogoClick : onNavigateToConfig}
+                    className={`${baseStepClass} cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500`}
+                  >
+                    {content}
+                  </button>
+                ) : (
+                  <div className={baseStepClass}>{content}</div>
+                )}
                 {idx < STEP_LABELS.length - 1 && (
                   <span
                     className={`mx-1 h-px w-4 transition-colors ${
@@ -124,7 +150,7 @@ export function AppHeader({
               type="button"
               onClick={onOpenHistory}
               aria-label="Buka riwayat kuis lokal"
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200/90 bg-white px-2.5 text-xs font-medium text-zinc-700 transition-all hover:border-zinc-300 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 active:scale-95 sm:px-3 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:text-zinc-50"
+              className="inline-flex h-10 min-w-[40px] items-center justify-center gap-1.5 rounded-xl border border-zinc-200/90 bg-white px-2.5 text-xs font-medium text-zinc-700 transition-all hover:border-zinc-300 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 active:scale-95 sm:px-3 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:text-zinc-50"
             >
               <History className="h-4 w-4 text-indigo-500" />
               <span className="hidden sm:inline">Riwayat</span>
@@ -140,7 +166,7 @@ export function AppHeader({
             type="button"
             onClick={onToggleTheme}
             aria-label={theme === 'light' ? 'Aktifkan mode gelap' : 'Aktifkan mode terang'}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200/90 bg-white text-zinc-600 transition-all hover:border-zinc-300 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 active:scale-95 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-200/90 bg-white text-zinc-600 transition-all hover:border-zinc-300 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 active:scale-95 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
           >
             {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
           </button>

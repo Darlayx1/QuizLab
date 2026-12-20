@@ -9,7 +9,7 @@ import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { DEFAULT_QUIZ_CONFIG } from './constants/presets';
 import { useLocalApiKey } from './hooks/useLocalApiKey';
 import { useTheme } from './hooks/useTheme';
-import { processUploadedFile } from './services/fileProcessor';
+import { getFileFingerprint, processUploadedFile } from './services/fileProcessor';
 import {
   evaluateSingleOpenAnswerWithAI,
   generateQuizWithAI,
@@ -246,7 +246,19 @@ export default function App() {
   }, [clearKey]);
 
   const handleAddFiles = useCallback(async (files: File[]) => {
-    const placeholders: UploadedMaterial[] = files.map((file, idx) => ({
+    const existingFingerprints = new Set(
+      materialsRef.current.map((m) => getFileFingerprint(m.file))
+    );
+    const uniqueFiles: File[] = [];
+    for (const file of files) {
+      const fp = getFileFingerprint(file);
+      if (existingFingerprints.has(fp)) continue;
+      existingFingerprints.add(fp);
+      uniqueFiles.push(file);
+    }
+    if (uniqueFiles.length === 0) return;
+
+    const placeholders: UploadedMaterial[] = uniqueFiles.map((file, idx) => ({
       id: `pending-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
       file,
       name: file.name,
@@ -259,7 +271,7 @@ export default function App() {
 
     setMaterials((prev) => [...prev, ...placeholders]);
 
-    const processed = await Promise.all(files.map((file) => processUploadedFile(file)));
+    const processed = await Promise.all(uniqueFiles.map((file) => processUploadedFile(file)));
 
     setMaterials((prev) => {
       const next = [...prev];
@@ -280,6 +292,15 @@ export default function App() {
         URL.revokeObjectURL(target.previewUrl);
       }
       return prev.filter((item) => item.id !== id);
+    });
+  }, []);
+
+  const handleClearMaterials = useCallback(() => {
+    setMaterials((prev) => {
+      prev.forEach((m) => {
+        if (m.previewUrl) URL.revokeObjectURL(m.previewUrl);
+      });
+      return [];
     });
   }, []);
 
@@ -641,6 +662,13 @@ export default function App() {
     [handleDrillWrong]
   );
 
+  const canNavigateToConfig =
+    step === 'intake' &&
+    (topic.trim().length > 0 ||
+      materialContext.trim().length > 0 ||
+      materials.some((m) => m.status === 'ready')) &&
+    !materials.some((m) => m.status === 'processing');
+
   return (
     <div className="studio-backdrop flex min-h-dvh flex-col">
       <AppHeader
@@ -648,7 +676,17 @@ export default function App() {
         theme={theme}
         onToggleTheme={toggleTheme}
         canNavigateBackToIntake={step === 'config' || step === 'results'}
-        onLogoClick={() => setStep('intake')}
+        canNavigateToConfig={canNavigateToConfig}
+        onLogoClick={() => {
+          setError(null);
+          setStep('intake');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onNavigateToConfig={() => {
+          setError(null);
+          setStep('config');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
         historyCount={historyEntries.length}
         onOpenHistory={() => setHistoryOpen(true)}
       />
@@ -671,6 +709,7 @@ export default function App() {
                   materials={materials}
                   onAddFiles={handleAddFiles}
                   onRemoveMaterial={handleRemoveMaterial}
+                  onClearMaterials={handleClearMaterials}
                   onContinue={() => {
                     setError(null);
                     setStep('config');

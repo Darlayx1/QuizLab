@@ -124,6 +124,192 @@ export const WRITING_STYLE_SUGGESTIONS = [
   'Teknis profesional',
 ] as const;
 
+export interface StarterTopicQuest {
+  id: string;
+  topic: string;
+  label: string;
+  category: string;
+  tone: 'sky' | 'indigo' | 'emerald' | 'amber' | 'violet' | 'fuchsia';
+  featured?: boolean;
+}
+
+export const STARTER_TOPIC_QUESTS: readonly StarterTopicQuest[] = [
+  {
+    id: 'thermo',
+    topic: 'Termodinamika Hukum I & II',
+    label: 'Termodinamika',
+    category: 'Fisika',
+    tone: 'sky',
+    featured: true,
+  },
+  {
+    id: 'microservices',
+    topic: 'Arsitektur Microservices & API Gateway',
+    label: 'Microservices',
+    category: 'Teknologi',
+    tone: 'indigo',
+    featured: true,
+  },
+  {
+    id: 'photosynthesis',
+    topic: 'Fotosintesis & Respirasi Seluler',
+    label: 'Biologi Sel',
+    category: 'Biologi',
+    tone: 'emerald',
+    featured: true,
+  },
+  {
+    id: 'diponegoro',
+    topic: 'Sejarah Perang Diponegoro (1825–1830)',
+    label: 'Perang Diponegoro',
+    category: 'Sejarah',
+    tone: 'amber',
+    featured: true,
+  },
+  {
+    id: 'macroecon',
+    topic: 'Kebijakan Moneter, Inflasi & Suku Bunga',
+    label: 'Makroekonomi',
+    category: 'Ekonomi',
+    tone: 'violet',
+    featured: true,
+  },
+  {
+    id: 'algorithms',
+    topic: 'Struktur Data, Graf & Kompleksitas Big-O',
+    label: 'Algoritma & Graf',
+    category: 'Teknologi',
+    tone: 'indigo',
+  },
+  {
+    id: 'neuroscience',
+    topic: 'Anatomi Sistem Saraf & Transmisi Sinapsis',
+    label: 'Sistem Saraf',
+    category: 'Biologi',
+    tone: 'emerald',
+  },
+  {
+    id: 'cognitive-bias',
+    topic: 'Psikologi Kognitif & Bias Pengambilan Keputusan',
+    label: 'Bias Kognitif',
+    category: 'Psikologi',
+    tone: 'fuchsia',
+  },
+  {
+    id: 'sql-tuning',
+    topic: 'SQL Indexing, Normalisasi & Optimasi Query',
+    label: 'SQL & Indexing',
+    category: 'Teknologi',
+    tone: 'sky',
+  },
+  {
+    id: 'industrial-rev',
+    topic: 'Revolusi Industri 4.0 & Transformasi Digital',
+    label: 'Revolusi Industri',
+    category: 'Sejarah',
+    tone: 'amber',
+  },
+] as const;
+
+export interface MaterialReadinessTelemetry {
+  /** 0 to 4 stepped power bars */
+  level: 0 | 1 | 2 | 3 | 4;
+  tierLabel: string;
+  tone: 'zinc' | 'sky' | 'indigo' | 'emerald' | 'violet';
+  densityLabel: 'Kosong' | 'Singkat' | 'Ideal' | 'Kaya Materi';
+  summaryHint: string;
+  activeSlotCount: number;
+}
+
+export function computeMaterialReadiness(params: {
+  hasTopic: boolean;
+  contextWords: number;
+  readyFileCount: number;
+  nativeMultimodalCount: number;
+}): MaterialReadinessTelemetry {
+  const { hasTopic, contextWords, readyFileCount, nativeMultimodalCount } = params;
+  const hasContext = contextWords > 0;
+  const hasFiles = readyFileCount > 0;
+  const activeSlotCount = (hasTopic ? 1 : 0) + (hasContext ? 1 : 0) + (hasFiles ? 1 : 0);
+
+  const densityLabel: MaterialReadinessTelemetry['densityLabel'] = !hasContext
+    ? 'Kosong'
+    : contextWords < 40
+      ? 'Singkat'
+      : contextWords < 250
+        ? 'Ideal'
+        : 'Kaya Materi';
+
+  if (activeSlotCount === 0) {
+    return {
+      level: 0,
+      tierLabel: 'Menunggu Bahan',
+      tone: 'zinc',
+      densityLabel,
+      summaryHint: 'Isi topik, tempel catatan, atau jatuhkan file untuk mengaktifkan studio.',
+      activeSlotCount: 0,
+    };
+  }
+
+  let score = 0;
+  if (hasTopic) score += 1;
+  if (hasContext) score += contextWords >= 120 ? 2 : 1;
+  if (hasFiles) score += readyFileCount >= 2 || nativeMultimodalCount > 0 ? 2 : 1.5;
+
+  if (nativeMultimodalCount > 0 && (hasTopic || hasContext || readyFileCount >= 2)) {
+    return {
+      level: 4,
+      tierLabel: 'Multimodal Pro',
+      tone: 'violet',
+      densityLabel,
+      summaryHint: 'AI memadukan media multimodal dengan konteks Anda untuk soal super presisi.',
+      activeSlotCount,
+    };
+  }
+
+  if (score >= 3.5 || activeSlotCount === 3) {
+    return {
+      level: 4,
+      tierLabel: 'Siap Maksimal',
+      tone: 'violet',
+      densityLabel,
+      summaryHint: 'Kombinasi lengkap — siap menghasilkan evaluasi mendalam dan variatif.',
+      activeSlotCount,
+    };
+  }
+
+  if (score >= 2.5) {
+    return {
+      level: 3,
+      tierLabel: 'Materi Kaya',
+      tone: 'emerald',
+      densityLabel,
+      summaryHint: 'Bahan cukup kaya untuk soal analitis, studi kasus, dan pengecoh tajam.',
+      activeSlotCount,
+    };
+  }
+
+  if (score >= 1.5) {
+    return {
+      level: 2,
+      tierLabel: 'Terarah',
+      tone: 'indigo',
+      densityLabel,
+      summaryHint: 'Fokus materi jelas. Tambahkan catatan atau file bila ingin referensi lebih ketat.',
+      activeSlotCount,
+    };
+  }
+
+  return {
+    level: 1,
+    tierLabel: 'Siap Dasar',
+    tone: 'sky',
+    densityLabel,
+    summaryHint: 'Sudah siap lanjut ke konfigurasi, atau lengkapi dengan catatan & lampiran.',
+    activeSlotCount,
+  };
+}
+
 export const ACCEPTED_FILE_EXTENSIONS = [
   // Images
   '.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.heic', '.heif', '.svg',
