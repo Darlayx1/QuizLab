@@ -73,10 +73,6 @@ export interface QuizConfig {
   durationMinutes: number | null;
   /** Seconds per question when navigationMode === 'sequential' and durationScope === 'per_question' */
   perQuestionSeconds: number | null;
-  /** Shuffle question order on start / retake */
-  shuffleQuestions: boolean;
-  /** Shuffle option order on multiple choice */
-  shuffleOptions: boolean;
   /** How strictly AI should rely on materialContext / uploaded files when present */
   sourceStrictness: SourceStrictness;
   language: QuizLanguage;

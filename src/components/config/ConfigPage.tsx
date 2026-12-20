@@ -9,7 +9,6 @@ import {
   ChevronRight,
   Clock,
   Compass,
-  Flame,
   Gauge,
   Globe,
   GraduationCap,
@@ -21,24 +20,19 @@ import {
   Plus,
   RotateCcw,
   ShieldCheck,
-  Shuffle,
   SlidersHorizontal,
   Sparkles,
-  Zap,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_QUIZ_CONFIG,
   QUESTION_COUNT_PRESETS,
-  QUICK_SCENARIO_PRESETS,
   SOURCE_STRICTNESS_OPTIONS,
   WRITING_STYLE_SUGGESTIONS,
   computeChallengeTelemetry,
   formatPerQuestionSeconds,
   getQuizTypeMeta,
   getSourceStrictnessMeta,
-  matchQuickScenarioPreset,
-  type QuickScenarioPreset,
 } from '../../constants/presets';
 import type { QuizConfig, UploadedMaterial } from '../../types/quiz';
 import { SegmentedControl } from '../ui/SegmentedControl';
@@ -77,39 +71,6 @@ const LANGUAGE_OPTIONS = [
   { value: 'id' as const, label: 'Indonesia' },
   { value: 'en' as const, label: 'English' },
 ];
-
-function getPresetVisual(tone: QuickScenarioPreset['tone']) {
-  switch (tone) {
-    case 'emerald':
-      return {
-        icon: BookOpenCheck,
-        iconBox: 'bg-emerald-100/90 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300',
-        activeBorder:
-          'border-emerald-500 border-b-emerald-700 bg-emerald-50/70 ring-2 ring-emerald-500/15 dark:border-emerald-400 dark:border-b-emerald-600 dark:bg-emerald-500/12',
-      };
-    case 'amber':
-      return {
-        icon: Zap,
-        iconBox: 'bg-amber-100/90 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300',
-        activeBorder:
-          'border-amber-500 border-b-amber-700 bg-amber-50/70 ring-2 ring-amber-500/15 dark:border-amber-400 dark:border-b-amber-600 dark:bg-amber-500/12',
-      };
-    case 'indigo':
-      return {
-        icon: GraduationCap,
-        iconBox: 'bg-indigo-100/90 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300',
-        activeBorder:
-          'border-indigo-500 border-b-indigo-700 bg-indigo-50/70 ring-2 ring-indigo-500/15 dark:border-indigo-400 dark:border-b-indigo-600 dark:bg-indigo-500/12',
-      };
-    case 'rose':
-      return {
-        icon: Flame,
-        iconBox: 'bg-rose-100/90 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300',
-        activeBorder:
-          'border-rose-500 border-b-rose-700 bg-rose-50/70 ring-2 ring-rose-500/15 dark:border-rose-400 dark:border-b-rose-600 dark:bg-rose-500/12',
-      };
-  }
-}
 
 function getTelemetryToneClasses(tone: 'emerald' | 'sky' | 'indigo' | 'amber' | 'rose') {
   switch (tone) {
@@ -206,7 +167,6 @@ export function ConfigPage({
   const ActiveTypeIcon = activeTypeVisual.icon;
   const sourcePolicyMeta = getSourceStrictnessMeta(config.sourceStrictness);
 
-  const activePresetId = useMemo(() => matchQuickScenarioPreset(config), [config]);
   const telemetry = useMemo(() => computeChallengeTelemetry(config), [config]);
   const telemetryTone = getTelemetryToneClasses(telemetry.intensityTone);
 
@@ -272,8 +232,6 @@ export function ConfigPage({
     config.navigationMode !== DEFAULT_QUIZ_CONFIG.navigationMode ||
     config.durationMode !== DEFAULT_QUIZ_CONFIG.durationMode ||
     config.durationScope !== DEFAULT_QUIZ_CONFIG.durationScope ||
-    config.shuffleQuestions !== DEFAULT_QUIZ_CONFIG.shuffleQuestions ||
-    config.shuffleOptions !== DEFAULT_QUIZ_CONFIG.shuffleOptions ||
     config.language !== DEFAULT_QUIZ_CONFIG.language ||
     activeCustomCount > 0;
 
@@ -384,7 +342,7 @@ export function ConfigPage({
             )}
           </div>
           <p className="mt-1 text-xs text-zinc-500 sm:text-sm dark:text-zinc-400">
-            Pilih skenario cepat atau sesuaikan format, tempo, dan tingkat tantangan sesi Anda.
+            Sesuaikan format, tempo, dan tingkat tantangan sesi Anda.
           </p>
         </div>
 
@@ -434,56 +392,6 @@ export function ConfigPage({
       </div>
 
       <ToastBanner message={error} onDismiss={onDismissError} />
-
-      {/* Quick Scenario Presets Strip (1-Click Game-Style Loadouts) */}
-      <div className="mb-5">
-        <div className="mb-2 flex items-center justify-between">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-            Skenario Cepat
-          </span>
-          <span className="text-[11px] text-zinc-400 dark:text-zinc-500">
-            {activePresetId ? 'Preset aktif' : 'Konfigurasi kustom'}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-          {QUICK_SCENARIO_PRESETS.map((preset) => {
-            const selected = activePresetId === preset.id;
-            const visual = getPresetVisual(preset.tone);
-            const Icon = visual.icon;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => {
-                  setNavResetNotice(false);
-                  onConfigChange(preset.patch);
-                }}
-                className={`tactile-key group flex items-start gap-2.5 rounded-2xl border p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-zinc-950 ${
-                  selected
-                    ? visual.activeBorder
-                    : 'border-zinc-200/90 border-b-zinc-300/80 bg-white/95 hover:border-zinc-300 hover:bg-white dark:border-zinc-800 dark:border-b-zinc-950 dark:bg-zinc-900/80 dark:hover:border-zinc-700'
-                }`}
-              >
-                <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105 ${visual.iconBox}`}
-                >
-                  <Icon className="h-4 w-4" />
-                </span>
-                <div className="min-w-0">
-                  <span className="block font-display text-xs font-bold leading-snug text-zinc-950 sm:text-[13px] dark:text-zinc-50">
-                    {preset.label}
-                  </span>
-                  <span className="mt-0.5 block line-clamp-2 text-[11px] leading-snug text-zinc-500 sm:truncate dark:text-zinc-400">
-                    {preset.tagline}
-                  </span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
 
       {/* Mobile & Tablet Quick Shortcut Banner when API Key is Missing */}
       {!hasApiKey && (
@@ -915,105 +823,6 @@ export function ConfigPage({
                 }}
               />
             </section>
-
-            {/* Tile D (Full Span): Tactile Shuffle Modifier Tiles */}
-            <section
-              aria-labelledby="shuffle-heading"
-              className="tactile-card p-4 sm:col-span-2 sm:p-5"
-            >
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-                    <Shuffle className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <h2
-                      id="shuffle-heading"
-                      className="font-display text-sm font-bold text-zinc-950 dark:text-zinc-50"
-                    >
-                      Pengacakan
-                    </h2>
-                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                      Cegah pola urutan soal dan posisi kunci jawaban
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div
-                className={`grid grid-cols-1 gap-2.5 ${
-                  config.quizType === 'multiple_choice' ? 'sm:grid-cols-2' : ''
-                }`}
-              >
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={config.shuffleQuestions}
-                  onClick={() => onConfigChange({ shuffleQuestions: !config.shuffleQuestions })}
-                  className={`tactile-key flex min-h-[48px] items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-zinc-900 ${
-                    config.shuffleQuestions
-                      ? 'border-indigo-500 border-b-indigo-700 bg-indigo-50/65 text-indigo-950 dark:border-indigo-400 dark:border-b-indigo-600 dark:bg-indigo-500/12 dark:text-indigo-100'
-                      : 'border-zinc-200/90 border-b-zinc-300/85 bg-zinc-50/60 text-zinc-700 hover:border-zinc-300 hover:bg-white dark:border-zinc-800 dark:border-b-zinc-950 dark:bg-zinc-950/60 dark:text-zinc-300'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      aria-hidden="true"
-                      className={`h-2.5 w-2.5 rounded-full transition-colors ${
-                        config.shuffleQuestions
-                          ? 'bg-indigo-600 shadow-[0_0_8px_rgba(79,70,229,0.7)] dark:bg-indigo-400'
-                          : 'bg-zinc-300 dark:bg-zinc-700'
-                      }`}
-                    />
-                    <span className="text-xs font-semibold">Acak Urutan Soal</span>
-                  </div>
-                  <span
-                    className={`rounded-lg px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
-                      config.shuffleQuestions
-                        ? 'bg-indigo-600 text-white dark:bg-indigo-500'
-                        : 'bg-zinc-200/80 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
-                    }`}
-                  >
-                    {config.shuffleQuestions ? 'Aktif' : 'Mati'}
-                  </span>
-                </button>
-
-                {config.quizType === 'multiple_choice' && (
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={config.shuffleOptions}
-                    onClick={() => onConfigChange({ shuffleOptions: !config.shuffleOptions })}
-                    className={`tactile-key flex min-h-[48px] items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-zinc-900 ${
-                      config.shuffleOptions
-                        ? 'border-indigo-500 border-b-indigo-700 bg-indigo-50/65 text-indigo-950 dark:border-indigo-400 dark:border-b-indigo-600 dark:bg-indigo-500/12 dark:text-indigo-100'
-                        : 'border-zinc-200/90 border-b-zinc-300/85 bg-zinc-50/60 text-zinc-700 hover:border-zinc-300 hover:bg-white dark:border-zinc-800 dark:border-b-zinc-950 dark:bg-zinc-950/60 dark:text-zinc-300'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        aria-hidden="true"
-                        className={`h-2.5 w-2.5 rounded-full transition-colors ${
-                          config.shuffleOptions
-                            ? 'bg-indigo-600 shadow-[0_0_8px_rgba(79,70,229,0.7)] dark:bg-indigo-400'
-                            : 'bg-zinc-300 dark:bg-zinc-700'
-                        }`}
-                      />
-                      <span className="text-xs font-semibold">Acak Opsi A–E</span>
-                    </div>
-                    <span
-                      className={`rounded-lg px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
-                        config.shuffleOptions
-                          ? 'bg-indigo-600 text-white dark:bg-indigo-500'
-                          : 'bg-zinc-200/80 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
-                      }`}
-                    >
-                      {config.shuffleOptions ? 'Aktif' : 'Mati'}
-                    </span>
-                  </button>
-                )}
-              </div>
-            </section>
           </div>
 
           {/* 5. Collapsible Kustomisasi Lanjutan Accordion (Progressive Disclosure) */}
@@ -1320,18 +1129,6 @@ export function ConfigPage({
                 <span className="rounded-lg bg-white px-2.5 py-1 font-mono font-semibold uppercase text-zinc-700 ring-1 ring-zinc-200/90 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-800">
                   {config.language}
                 </span>
-                {(config.shuffleQuestions ||
-                  (config.quizType === 'multiple_choice' && config.shuffleOptions)) && (
-                  <span className="rounded-lg bg-indigo-50 px-2.5 py-1 font-semibold text-indigo-700 ring-1 ring-indigo-200/80 dark:bg-indigo-500/15 dark:text-indigo-300 dark:ring-indigo-500/30">
-                    {config.shuffleQuestions &&
-                    config.quizType === 'multiple_choice' &&
-                    config.shuffleOptions
-                      ? 'Acak Soal & Opsi'
-                      : config.shuffleQuestions
-                        ? 'Acak Soal'
-                        : 'Acak Opsi'}
-                  </span>
-                )}
                 {activeCustomCount > 0 && (
                   <span className="rounded-lg bg-violet-50 px-2.5 py-1 font-semibold text-violet-700 ring-1 ring-violet-200/80 dark:bg-violet-500/15 dark:text-violet-300 dark:ring-violet-500/30">
                     +{activeCustomCount} Kustom

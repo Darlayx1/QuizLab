@@ -7,7 +7,6 @@ import {
   Clock,
   Info,
   Plus,
-  Printer,
   RotateCcw,
   SlidersHorizontal,
   Sparkles,
@@ -39,7 +38,6 @@ interface ScoreHeroCardProps {
   onDrillWrong?: () => void;
   onGenerateRemedialAi?: () => void;
   onReconfigure: () => void;
-  onPrint?: () => void;
   onNewQuiz: () => void;
 }
 
@@ -71,7 +69,6 @@ export function ScoreHeroCard({
   onDrillWrong,
   onGenerateRemedialAi,
   onReconfigure,
-  onPrint,
   onNewQuiz,
 }: ScoreHeroCardProps) {
   const predicate = getScorePredicate(result.finalScore, result.quiz.language);
@@ -113,19 +110,11 @@ export function ScoreHeroCard({
 
   const pct = (count: number) => Math.round((count / totalQuestions) * 100);
 
-  const handlePrint = () => {
-    if (onPrint) {
-      onPrint();
-    } else {
-      window.print();
-    }
-  };
-
   const focusRing =
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900';
 
   return (
-    <div className="print-avoid-break rounded-3xl border border-zinc-200/90 bg-white p-5 shadow-[0_10px_36px_rgba(9,9,11,0.04)] sm:p-7 dark:border-zinc-800/90 dark:bg-zinc-900/80 dark:shadow-none">
+    <div className="rounded-3xl border border-zinc-200/90 bg-white p-5 shadow-[0_10px_36px_rgba(9,9,11,0.04)] sm:p-7 dark:border-zinc-800/90 dark:bg-zinc-900/80 dark:shadow-none">
       {/* Band 1: Editorial Quiz Identity & Session Metadata */}
       <div>
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-300">
@@ -400,7 +389,7 @@ export function ScoreHeroCard({
       </div>
 
       {/* Band 5: Single-Row Horizontal Action Bar */}
-      <div className="print-hidden mt-6 border-t border-zinc-100 pt-5 dark:border-zinc-800/80">
+      <div className="mt-6 border-t border-zinc-100 pt-5 dark:border-zinc-800/80">
         <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
           {/* Primary Learning Actions (Left) */}
           <div className="flex flex-wrap items-center gap-2">
@@ -453,15 +442,6 @@ export function ScoreHeroCard({
             >
               <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
               <span>{ui.reconfigureAction}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handlePrint}
-              className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl border border-zinc-200 bg-white px-3.5 py-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-50 hover:text-zinc-950 sm:text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 ${focusRing}`}
-            >
-              <Printer className="h-3.5 w-3.5 shrink-0" />
-              <span>{ui.printAction}</span>
             </button>
 
             <button

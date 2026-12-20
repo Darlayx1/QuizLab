@@ -148,8 +148,6 @@ export const DEFAULT_QUIZ_CONFIG: QuizConfig = {
   durationScope: 'total',
   durationMinutes: null,
   perQuestionSeconds: null,
-  shuffleQuestions: false,
-  shuffleOptions: false,
   sourceStrictness: 'prioritized',
   language: 'id',
   writingStyle: '',
@@ -182,110 +180,6 @@ export function formatPerQuestionSeconds(seconds: number): string {
     return `${seconds / 60} mnt`;
   }
   return `${seconds} dtk`;
-}
-
-export interface QuickScenarioPreset {
-  id: 'latihan' | 'cepat' | 'ujian' | 'pakar';
-  label: string;
-  tagline: string;
-  tone: 'emerald' | 'amber' | 'indigo' | 'rose';
-  patch: Partial<QuizConfig>;
-}
-
-export const QUICK_SCENARIO_PRESETS: readonly QuickScenarioPreset[] = [
-  {
-    id: 'latihan',
-    label: 'Latihan Santai',
-    tagline: 'Mode Belajar · Tanpa timer · 10 soal',
-    tone: 'emerald',
-    patch: {
-      studyMode: 'learning',
-      navigationMode: 'free',
-      durationScope: 'total',
-      durationMode: 'unlimited',
-      durationMinutes: null,
-      perQuestionSeconds: null,
-      questionCount: 10,
-      difficulty: null,
-      shuffleQuestions: false,
-      shuffleOptions: false,
-    },
-  },
-  {
-    id: 'cepat',
-    label: 'Tantangan Cepat',
-    tagline: 'Sekuensial · 30 dtk/soal · 10 soal',
-    tone: 'amber',
-    patch: {
-      studyMode: 'exam',
-      navigationMode: 'sequential',
-      durationScope: 'per_question',
-      durationMode: 'preset',
-      durationMinutes: null,
-      perQuestionSeconds: 30,
-      questionCount: 10,
-      difficulty: 5,
-      shuffleQuestions: true,
-      shuffleOptions: true,
-    },
-  },
-  {
-    id: 'ujian',
-    label: 'Simulasi Ujian',
-    tagline: 'Mode Ujian · 20 mnt · 20 soal · Acak',
-    tone: 'indigo',
-    patch: {
-      studyMode: 'exam',
-      navigationMode: 'free',
-      durationScope: 'total',
-      durationMode: 'preset',
-      durationMinutes: 20,
-      perQuestionSeconds: null,
-      questionCount: 20,
-      difficulty: 6,
-      shuffleQuestions: true,
-      shuffleOptions: true,
-    },
-  },
-  {
-    id: 'pakar',
-    label: 'Uji Pakar',
-    tagline: 'Level 8 · Sekuensial · 15 soal',
-    tone: 'rose',
-    patch: {
-      studyMode: 'exam',
-      navigationMode: 'sequential',
-      durationScope: 'per_question',
-      durationMode: 'preset',
-      durationMinutes: null,
-      perQuestionSeconds: 45,
-      questionCount: 15,
-      difficulty: 8,
-      shuffleQuestions: true,
-      shuffleOptions: true,
-    },
-  },
-] as const;
-
-export function matchQuickScenarioPreset(config: QuizConfig): QuickScenarioPreset['id'] | null {
-  for (const preset of QUICK_SCENARIO_PRESETS) {
-    const p = preset.patch;
-    const isPerQ = p.navigationMode === 'sequential' && p.durationScope === 'per_question';
-    const matches =
-      config.studyMode === p.studyMode &&
-      config.navigationMode === p.navigationMode &&
-      config.durationScope === p.durationScope &&
-      config.questionCount === p.questionCount &&
-      config.difficulty === p.difficulty &&
-      config.shuffleQuestions === p.shuffleQuestions &&
-      (config.quizType !== 'multiple_choice' || config.shuffleOptions === p.shuffleOptions) &&
-      (isPerQ
-        ? config.perQuestionSeconds === p.perQuestionSeconds
-        : config.durationMode === p.durationMode && config.durationMinutes === p.durationMinutes);
-
-    if (matches) return preset.id;
-  }
-  return null;
 }
 
 export interface ChallengeTelemetry {

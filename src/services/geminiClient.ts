@@ -192,9 +192,9 @@ export function createShuffledIndices(length: number): number[] {
  */
 export function prepareQuizSession(
   quiz: GeneratedQuiz,
-  options: { shuffleQuestions?: boolean; shuffleOptions?: boolean }
+  options: { shuffleQuestions?: boolean; shuffleOptions?: boolean } = {}
 ): GeneratedQuiz {
-  const { shuffleQuestions = false, shuffleOptions = false } = options;
+  const { shuffleQuestions = true, shuffleOptions = true } = options;
 
   const transformedQuestions = quiz.questions.map((q) => {
     let nextQ: QuizQuestion = { ...q };
@@ -700,8 +700,8 @@ export async function generateQuizWithAI(params: {
     };
 
     return prepareQuizSession(baseQuiz, {
-      shuffleQuestions: config.shuffleQuestions,
-      shuffleOptions: config.shuffleOptions,
+      shuffleQuestions: true,
+      shuffleOptions: true,
     });
   } finally {
     // Clean up temporary Gemini Files API uploads best-effort
@@ -785,8 +785,8 @@ export async function generateRemedialQuizWithAI(params: {
   };
 
   return prepareQuizSession(baseQuiz, {
-    shuffleQuestions: config.shuffleQuestions,
-    shuffleOptions: config.shuffleOptions,
+    shuffleQuestions: true,
+    shuffleOptions: true,
   });
 }
 

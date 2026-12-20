@@ -1,7 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Award,
-  BarChart3,
   Clock,
   Eye,
   History,
@@ -17,9 +15,7 @@ import { formatDurationClock } from '../../hooks/useQuizTimer';
 import {
   getScorePredicate,
   getScoreToneBadgeClass,
-  getScoreToneBarClass,
 } from '../../services/gradingService';
-import { computeHistoryAnalytics } from '../../services/storageService';
 import type { QuizHistoryEntry, QuizType } from '../../types/quiz';
 
 interface HistoryModalProps {
@@ -72,8 +68,6 @@ export function HistoryModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
 
-  const analytics = useMemo(() => computeHistoryAnalytics(entries), [entries]);
-
   const filteredEntries = useMemo(() => {
     const q = query.trim().toLowerCase();
     return entries.filter((entry) => {
@@ -117,9 +111,16 @@ export function HistoryModal({
                   <History className="h-4.5 w-4.5" />
                 </div>
                 <div>
-                  <h2 className="font-display text-base font-bold text-zinc-950 sm:text-lg dark:text-zinc-50">
-                    Riwayat Kuis & Statistik Belajar
-                  </h2>
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-display text-base font-bold text-zinc-950 sm:text-lg dark:text-zinc-50">
+                      Riwayat Kuis
+                    </h2>
+                    {entries.length > 0 && (
+                      <span className="rounded-full bg-zinc-100 px-2 py-0.5 font-mono text-[11px] font-medium text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+                        {entries.length} kuis
+                      </span>
+                    )}
+                  </div>
                   <p className="text-xs text-zinc-500 dark:text-zinc-400">
                     Tersimpan lokal di browser · Kerjakan ulang kapan saja tanpa kuota API
                   </p>
@@ -145,61 +146,13 @@ export function HistoryModal({
                     Belum ada riwayat kuis
                   </p>
                   <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                    Setiap kuis yang selesai dikerjakan akan otomatis diarsipkan di sini beserta
-                    statistik skornya.
+                    Setiap kuis yang selesai dikerjakan akan otomatis diarsipkan di sini.
                   </p>
                 </div>
               ) : (
                 <>
-                  {/* Analytics Summary Strip */}
-                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                    <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
-                      <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                        Total Kuis
-                      </span>
-                      <p className="mt-1 font-mono text-xl font-bold text-zinc-950 dark:text-zinc-50">
-                        {analytics.totalQuizzes}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
-                      <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                        Rata-rata Skor
-                      </span>
-                      <p className="mt-1 font-mono text-xl font-bold text-indigo-600 dark:text-indigo-400">
-                        {analytics.averageScore}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
-                      <span className="flex items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-                        <Award className="h-3 w-3 text-emerald-500" />
-                        Skor Terbaik
-                      </span>
-                      <p className="mt-1 font-mono text-xl font-bold text-emerald-600 dark:text-emerald-400">
-                        {analytics.bestScore}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
-                      <div className="flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
-                        <span>Tren ({analytics.totalAttempts}x)</span>
-                        <BarChart3 className="h-3 w-3 text-indigo-500" />
-                      </div>
-                      <div className="mt-2 flex h-7 items-end gap-1">
-                        {analytics.recentScores.map((s, idx) => (
-                          <div
-                            key={idx}
-                            title={`Skor: ${s}`}
-                            style={{ height: `${Math.max(15, Math.min(100, s))}%` }}
-                            className={`flex-1 rounded-xs transition-all ${getScoreToneBarClass(
-                              getScorePredicate(s).tone
-                            )}`}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
                   {/* Search & Filter */}
-                  <div className="mt-5 flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                  <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
                     <div className="relative flex-1">
                       <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
                       <input

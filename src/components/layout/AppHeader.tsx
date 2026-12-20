@@ -41,7 +41,7 @@ export function AppHeader({
   const canOpenHistory = !isBusy && step !== 'taking' && Boolean(onOpenHistory);
 
   return (
-    <header className="print-hidden sticky top-0 z-30 border-b border-zinc-200/80 bg-white/80 backdrop-blur-xl dark:border-zinc-800/80 dark:bg-zinc-950/80">
+    <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/80 backdrop-blur-xl dark:border-zinc-800/80 dark:bg-zinc-950/80">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4 sm:h-16 sm:px-6">
         {/* Brand Identity */}
         <button

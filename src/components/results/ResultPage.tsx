@@ -406,7 +406,7 @@ export function ResultPage({
       {!device.showRightSidebar && (
         <nav
           aria-label={ui.questionMapTitle}
-          className="print-hidden mt-5 rounded-3xl border border-zinc-200/90 bg-white p-4 sm:p-5 dark:border-zinc-800/90 dark:bg-zinc-900/75"
+          className="mt-5 rounded-3xl border border-zinc-200/90 bg-white p-4 sm:p-5 dark:border-zinc-800/90 dark:bg-zinc-900/75"
         >
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -446,7 +446,7 @@ export function ResultPage({
           <h2 className="sr-only">{ui.reviewSectionTitle}</h2>
 
           {/* Sticky Filter, Search & Expand/Collapse Bar */}
-          <div className="print-hidden sticky top-[60px] z-10 mb-4 space-y-2.5 rounded-2xl border border-zinc-200/90 bg-white/92 p-3 shadow-[0_6px_24px_rgba(9,9,11,0.04)] backdrop-blur-xl sm:top-[68px] dark:border-zinc-800/90 dark:bg-zinc-900/92 dark:shadow-none">
+          <div className="sticky top-[60px] z-10 mb-4 space-y-2.5 rounded-2xl border border-zinc-200/90 bg-white/92 p-3 shadow-[0_6px_24px_rgba(9,9,11,0.04)] backdrop-blur-xl sm:top-[68px] dark:border-zinc-800/90 dark:bg-zinc-900/92 dark:shadow-none">
             <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-wrap items-center gap-1.5">
                 {filterButtons.map((btn) => {
@@ -577,7 +577,7 @@ export function ResultPage({
         {device.showRightSidebar && (
           <aside
             aria-label={ui.questionMapTitle}
-            className="print-hidden sticky top-20 space-y-4"
+            className="sticky top-20 space-y-4"
           >
             <div className="rounded-3xl border border-zinc-200/90 bg-white p-4 shadow-[0_6px_26px_rgba(9,9,11,0.03)] dark:border-zinc-800/90 dark:bg-zinc-900/80 dark:shadow-none">
               <div className="mb-3">
@@ -655,7 +655,7 @@ export function ResultPage({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 20 }}
               transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              className="print-hidden pointer-events-none fixed inset-x-0 bottom-0 z-20 flex justify-center px-4 pb-safe"
+              className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex justify-center px-4 pb-safe"
             >
               <div className="pointer-events-auto flex items-center gap-1.5 rounded-2xl border border-zinc-200/90 bg-white/95 p-1.5 shadow-[0_12px_32px_rgba(9,9,11,0.14)] backdrop-blur-xl dark:border-zinc-700/90 dark:bg-zinc-900/95">
                 <button

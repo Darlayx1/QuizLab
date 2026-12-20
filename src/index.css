@@ -339,34 +339,3 @@
     scroll-behavior: auto !important;
   }
 }
-
-@media print {
-  @page {
-    margin: 14mm;
-  }
-
-  html,
-  body,
-  .studio-backdrop,
-  .dark .studio-backdrop {
-    background: #ffffff !important;
-    background-image: none !important;
-    color: #09090b !important;
-  }
-
-  .print-hidden {
-    display: none !important;
-  }
-
-  .print-force-open {
-    display: block !important;
-    height: auto !important;
-    opacity: 1 !important;
-    overflow: visible !important;
-  }
-
-  .print-avoid-break {
-    break-inside: avoid;
-    page-break-inside: avoid;
-  }
-}

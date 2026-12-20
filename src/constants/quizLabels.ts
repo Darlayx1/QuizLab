@@ -72,7 +72,6 @@ export interface QuizUiText {
   remedialAiTooltipReady: string;
   remedialAiMissingKeyHint: string;
   reconfigureAction: string;
-  printAction: string;
   newQuizAction: string;
   questionMapTitle: string;
   questionMapHint: string;
@@ -186,7 +185,6 @@ const ID_TEXT: QuizUiText = {
   remedialAiMissingKeyHint:
     'Remedial AI membutuhkan Gemini API Key. Atur di menu Konfigurasi.',
   reconfigureAction: 'Konfigurasi',
-  printAction: 'Cetak / PDF',
   newQuizAction: 'Kuis Baru',
   questionMapTitle: 'Peta Pertanyaan',
   questionMapHint: 'Klik nomor untuk langsung menuju pembahasan',
@@ -301,7 +299,6 @@ const EN_TEXT: QuizUiText = {
   remedialAiMissingKeyHint:
     'Remedial AI requires a Gemini API Key. Add one in Configure.',
   reconfigureAction: 'Configure',
-  printAction: 'Print / PDF',
   newQuizAction: 'New Quiz',
   questionMapTitle: 'Question Map',
   questionMapHint: 'Click a number to jump to its review',

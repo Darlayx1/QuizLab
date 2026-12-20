@@ -467,10 +467,10 @@ export default function App() {
   }, [handleSubmitQuiz, elapsedSeconds, pendingEvalTimedOut]);
 
   const startPreparedRetake = useCallback(
-    (sourceQuiz: GeneratedQuiz, shuffleAll = true) => {
+    (sourceQuiz: GeneratedQuiz) => {
       const prepared = prepareQuizSession(sourceQuiz, {
-        shuffleQuestions: shuffleAll || config.shuffleQuestions,
-        shuffleOptions: shuffleAll || config.shuffleOptions,
+        shuffleQuestions: true,
+        shuffleOptions: true,
       });
       setQuiz(prepared);
       resetTakingProgress();
@@ -479,14 +479,14 @@ export default function App() {
       setStep('taking');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [config.shuffleQuestions, config.shuffleOptions, resetTakingProgress]
+    [resetTakingProgress]
   );
 
   const handleRetake = useCallback(() => {
     const source = result?.quiz ?? quiz;
     if (!source) return;
-    startPreparedRetake(source, config.shuffleQuestions || config.shuffleOptions);
-  }, [result, quiz, config.shuffleQuestions, config.shuffleOptions, startPreparedRetake]);
+    startPreparedRetake(source);
+  }, [result, quiz, startPreparedRetake]);
 
   const handleDrillWrong = useCallback(
     (targetResult?: QuizResult) => {
@@ -506,7 +506,7 @@ export default function App() {
         questions: weakQuestions,
         createdAt: Date.now(),
       };
-      startPreparedRetake(drillQuiz, true);
+      startPreparedRetake(drillQuiz);
     },
     [result, startPreparedRetake]
   );
@@ -623,7 +623,7 @@ export default function App() {
         ...entry.configSnapshot,
         apiKey: prev.apiKey,
       }));
-      startPreparedRetake(entry.quiz, true);
+      startPreparedRetake(entry.quiz);
     },
     [startPreparedRetake]
   );

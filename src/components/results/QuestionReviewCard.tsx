@@ -107,7 +107,7 @@ export function QuestionReviewCard({
     <article
       id={`review-q-${question.id}`}
       tabIndex={-1}
-      className={`print-avoid-break scroll-mt-32 rounded-3xl border bg-white shadow-[0_4px_20px_rgba(9,9,11,0.025)] transition-shadow duration-300 focus:outline-none dark:bg-zinc-900/75 dark:shadow-none ${
+      className={`scroll-mt-32 rounded-3xl border bg-white shadow-[0_4px_20px_rgba(9,9,11,0.025)] transition-shadow duration-300 focus:outline-none dark:bg-zinc-900/75 dark:shadow-none ${
         isHighlighted
           ? 'border-indigo-400 ring-4 ring-indigo-500/20 dark:border-indigo-400 dark:ring-indigo-400/20'
           : 'border-zinc-200/90 dark:border-zinc-800/90'
@@ -572,7 +572,7 @@ export function QuestionReviewCard({
               <span>{ui.explanationTitle}</span>
             </span>
             <ChevronDown
-              className={`print-hidden h-4 w-4 shrink-0 transition-transform duration-200 ${
+              className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
                 explanationOpen ? 'rotate-180' : ''
               }`}
             />
@@ -594,15 +594,6 @@ export function QuestionReviewCard({
               </motion.div>
             )}
           </AnimatePresence>
-
-          {/* Ensure collapsed explanations still appear when printing/exporting PDF */}
-          {!explanationOpen && (
-            <div className="print-force-open hidden">
-              <div className="mt-2 rounded-2xl border border-zinc-200/75 bg-zinc-50/75 p-4 text-zinc-700">
-                <MarkdownContent content={question.explanation} className="text-sm" />
-              </div>
-            </div>
-          )}
         </div>
       </div>
     </article>

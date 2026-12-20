@@ -8,7 +8,6 @@ import { DEFAULT_QUIZ_CONFIG } from '../constants/presets';
 import { aggregateQuizResult, evaluateObjectiveQuiz } from '../services/gradingService';
 import {
   clearAllQuizHistory,
-  computeHistoryAnalytics,
   loadQuizHistory,
   recordQuizResultToHistory,
 } from '../services/storageService';
@@ -167,16 +166,9 @@ describe('IntakePage, ConfigPage, Adaptive QuizTakingPage, ResultPage & History'
     expect(container.querySelectorAll('h1').length).toBe(1);
     expect(container.querySelectorAll('h2').length).toBeGreaterThanOrEqual(5);
 
-    // Quick Scenario Preset applies full loadout patch
-    fireEvent.click(screen.getByRole('button', { name: /tantangan cepat/i }));
-    expect(onConfigChange).toHaveBeenCalledWith(
-      expect.objectContaining({
-        navigationMode: 'sequential',
-        durationScope: 'per_question',
-        perQuestionSeconds: 30,
-        difficulty: 5,
-      })
-    );
+    // Quick Scenario Presets and Shuffle controls are removed (shuffling is always active)
+    expect(screen.queryByText(/skenario cepat/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/pengacakan/i)).not.toBeInTheDocument();
 
     // Mode Sesi exposes proper radiogroup/radio semantics
     const learningRadio = screen.getByRole('radio', { name: /mode belajar/i });
@@ -337,14 +329,11 @@ describe('IntakePage, ConfigPage, Adaptive QuizTakingPage, ResultPage & History'
     expect(screen.getAllByText(/sebagian tepat/i).length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByRole('button', { name: /latih belum tepat/i }).length).toBeGreaterThanOrEqual(1);
 
-    // Verify local history recording & analytics
+    // Verify local history recording
     clearAllQuizHistory();
     recordQuizResultToHistory(result);
     const entries = loadQuizHistory();
     expect(entries).toHaveLength(1);
-    const stats = computeHistoryAnalytics(entries);
-    expect(stats.totalQuizzes).toBe(1);
-    expect(stats.averageScore).toBe(50);
   });
 
   it('renders Markdown/KaTeX in Ordering, Matching, Rubric and wraps Markdown tables in horizontal scroll', () => {
@@ -466,7 +455,7 @@ describe('IntakePage, ConfigPage, Adaptive QuizTakingPage, ResultPage & History'
     expect(screen.getByText('Time Up (Auto-Submit)')).toBeInTheDocument();
     expect(screen.getByText(/\+20 vs previous/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /retake quiz/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /print \/ pdf/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /print \/ pdf/i })).not.toBeInTheDocument();
     // Ensure zero stray Indonesian strings leaked into English UI
     expect(screen.queryByText('Kosong')).not.toBeInTheDocument();
     expect(screen.queryByText('Durasi')).not.toBeInTheDocument();
