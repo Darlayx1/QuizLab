@@ -580,6 +580,12 @@ export default function App() {
     });
     setTopic('');
     setMaterialContext('');
+    setConfig((prev) => ({
+      ...prev,
+      writingStyle: '',
+      additionalInstructions: '',
+      restrictions: '',
+    }));
     setQuiz(null);
     resetTakingProgress();
     setResult(null);
@@ -588,6 +594,16 @@ export default function App() {
     setStep('intake');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [resetTakingProgress]);
+
+  const handleResetConfig = useCallback(() => {
+    setConfig((prev) => ({
+      ...DEFAULT_QUIZ_CONFIG,
+      apiKey: prev.apiKey,
+      model: prev.model,
+      effort: prev.effort,
+      sourceStrictness: prev.sourceStrictness,
+    }));
+  }, []);
 
   // History modal handlers
   const handleOpenHistoryResult = useCallback((entry: QuizHistoryEntry) => {
@@ -671,6 +687,7 @@ export default function App() {
                   materials={materials}
                   config={config}
                   onConfigChange={handleConfigChange}
+                  onResetConfig={handleResetConfig}
                   rememberKey={rememberKey}
                   onRememberKeyChange={setRememberKey}
                   onClearApiKey={handleClearApiKey}

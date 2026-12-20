@@ -42,15 +42,15 @@ export function AppHeader({
 
   return (
     <header className="print-hidden sticky top-0 z-30 border-b border-zinc-200/80 bg-white/80 backdrop-blur-xl dark:border-zinc-800/80 dark:bg-zinc-950/80">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:h-16 sm:px-6">
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4 sm:h-16 sm:px-6">
         {/* Brand Identity */}
         <button
           type="button"
           onClick={canNavigateBackToIntake && !isBusy ? onLogoClick : undefined}
           disabled={!canNavigateBackToIntake || isBusy}
-          className="group flex items-center gap-2.5 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-default"
+          className="group flex shrink-0 items-center gap-2 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-default sm:gap-2.5"
         >
-          <span className="relative flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-950 text-white shadow-sm transition-transform duration-200 group-hover:scale-[1.03] dark:bg-white dark:text-zinc-950">
+          <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-zinc-950 text-white shadow-sm transition-transform duration-200 group-hover:scale-[1.03] dark:bg-white dark:text-zinc-950">
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none">
               <circle cx="11" cy="11" r="6" stroke="currentColor" strokeWidth="2.3" />
               <path
@@ -63,17 +63,17 @@ export function AppHeader({
             </svg>
           </span>
           <div className="flex items-baseline gap-1.5">
-            <span className="font-display text-[17px] font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
+            <span className="whitespace-nowrap font-display text-[17px] font-bold tracking-tight text-zinc-950 dark:text-zinc-50">
               QuizLab
             </span>
-            <span className="hidden rounded-md bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-zinc-500 sm:inline-block dark:bg-zinc-800/90 dark:text-zinc-400">
+            <span className="hidden shrink-0 whitespace-nowrap rounded-md bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-zinc-500 sm:inline-block dark:bg-zinc-800/90 dark:text-zinc-400">
               AI Studio
             </span>
           </div>
         </button>
 
-        {/* Minimalist Step Indicator (Desktop & Tablet) */}
-        <nav aria-label="Tahapan kuis" className="hidden items-center gap-1 md:flex">
+        {/* Minimalist Step Indicator (Desktop) */}
+        <nav aria-label="Tahapan kuis" className="hidden items-center gap-1 lg:flex">
           {STEP_LABELS.map((item, idx) => {
             const isCurrent = idx === activeIdx;
             const isCompleted = idx < activeIdx;
@@ -113,9 +113,9 @@ export function AppHeader({
         </nav>
 
         {/* Right Controls */}
-        <div className="flex items-center gap-2">
-          {/* Compact mobile step pill */}
-          <span className="rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 font-mono text-[11px] font-medium text-zinc-600 md:hidden dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {/* Compact mobile & tablet step pill */}
+          <span className="shrink-0 whitespace-nowrap rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 font-mono text-[11px] font-medium text-zinc-600 lg:hidden dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
             {STEP_LABELS[activeIdx].num} · {STEP_LABELS[activeIdx].label}
           </span>
 

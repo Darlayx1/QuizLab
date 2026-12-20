@@ -142,6 +142,96 @@ describe('IntakePage, ConfigPage, Adaptive QuizTakingPage, ResultPage & History'
     expect(screen.getByRole('radio', { name: /per soal/i })).toBeInTheDocument();
   });
 
+  it('supports quick scenario presets, accessible radio groups, collapsible AI pod & custom validation on ConfigPage', () => {
+    const onConfigChange = vi.fn();
+    const onClearApiKey = vi.fn();
+
+    const { container, rerender } = render(
+      <ConfigPage
+        topic="Termodinamika"
+        materialContext="Kalor dan usaha."
+        materials={[]}
+        config={{ ...DEFAULT_QUIZ_CONFIG, apiKey: 'AIzaSyTestKey123456789012345' }}
+        onConfigChange={onConfigChange}
+        rememberKey={true}
+        onRememberKeyChange={vi.fn()}
+        onClearApiKey={onClearApiKey}
+        error={null}
+        onDismissError={vi.fn()}
+        onBack={vi.fn()}
+        onGenerate={vi.fn()}
+      />
+    );
+
+    // Proper heading hierarchy: h1 -> h2 present (no skipped h2)
+    expect(container.querySelectorAll('h1').length).toBe(1);
+    expect(container.querySelectorAll('h2').length).toBeGreaterThanOrEqual(5);
+
+    // Quick Scenario Preset applies full loadout patch
+    fireEvent.click(screen.getByRole('button', { name: /tantangan cepat/i }));
+    expect(onConfigChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        navigationMode: 'sequential',
+        durationScope: 'per_question',
+        perQuestionSeconds: 30,
+        difficulty: 5,
+      })
+    );
+
+    // Mode Sesi exposes proper radiogroup/radio semantics
+    const learningRadio = screen.getByRole('radio', { name: /mode belajar/i });
+    expect(learningRadio).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(learningRadio);
+    expect(onConfigChange).toHaveBeenCalledWith({ studyMode: 'learning' });
+
+    // AI Engine pod starts collapsed when API Key already exists, expands on "Atur"
+    expect(screen.queryByLabelText(/gemini api key/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /atur/i }));
+    expect(screen.getByLabelText(/gemini api key/i)).toBeInTheDocument();
+
+    // Model AI cards inside expanded pod expose radio semantics
+    expect(screen.getByRole('radio', { name: /gemini 4 helium/i })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    );
+
+    // Selecting Per Soal while in free navigation mode transparently enables sequential
+    fireEvent.click(screen.getByRole('radio', { name: /per soal/i }));
+    expect(onConfigChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        navigationMode: 'sequential',
+        durationScope: 'per_question',
+      })
+    );
+
+    // Advanced customization accordion starts collapsed when empty, expands cleanly
+    expect(screen.queryByLabelText(/gaya bahasa/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /kustomisasi lanjutan/i }));
+    expect(screen.getByLabelText(/gaya bahasa/i)).toBeInTheDocument();
+
+    // Difficulty calibration exposes accessible radiogroup with 9 named radios
+    rerender(
+      <ConfigPage
+        topic="Termodinamika"
+        materialContext="Kalor dan usaha."
+        materials={[]}
+        config={{ ...DEFAULT_QUIZ_CONFIG, apiKey: 'AIzaSyTestKey123456789012345', difficulty: 7 }}
+        onConfigChange={onConfigChange}
+        rememberKey={true}
+        onRememberKeyChange={vi.fn()}
+        onClearApiKey={onClearApiKey}
+        error={null}
+        onDismissError={vi.fn()}
+        onBack={vi.fn()}
+        onGenerate={vi.fn()}
+      />
+    );
+    expect(screen.getByRole('radio', { name: /level 7: lanjut/i })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    );
+  });
+
   it('renders right sidebar navigation on Desktop (1440x900) and displays all 5 options (A-E)', () => {
     setViewport(1440, 900);
     renderTaking();
