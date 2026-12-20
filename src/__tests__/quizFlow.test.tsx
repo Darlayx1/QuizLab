@@ -84,17 +84,17 @@ function renderTaking(overrides: Partial<Parameters<typeof QuizTakingPage>[0]> =
 }
 
 describe('IntakePage, ConfigPage, Adaptive QuizTakingPage, ResultPage & History', () => {
-  it('shows dynamic source policy selector on IntakePage when materialContext is filled', () => {
+  it('renders minimalist composer, active context indicator, dedicated context page, scope dropdown, and Ctrl+Enter shortcut on IntakePage', async () => {
     const onSourceStrictnessChange = vi.fn();
-    const onTopicChange = vi.fn();
+    const onMaterialContextChange = vi.fn();
     const onContinue = vi.fn();
 
-    const { container } = render(
+    render(
       <IntakePage
         topic="Biologi"
-        onTopicChange={onTopicChange}
+        onTopicChange={vi.fn()}
         materialContext="Fotosintesis terjadi pada kloroplas."
-        onMaterialContextChange={vi.fn()}
+        onMaterialContextChange={onMaterialContextChange}
         sourceStrictness="prioritized"
         onSourceStrictnessChange={onSourceStrictnessChange}
         materials={[]}
@@ -104,40 +104,81 @@ describe('IntakePage, ConfigPage, Adaptive QuizTakingPage, ResultPage & History'
       />
     );
 
-    // Semantic heading structure (h1 + h2 cards) and readiness progress gauge
-    expect(container.querySelectorAll('h1').length).toBe(1);
-    expect(container.querySelectorAll('h2').length).toBeGreaterThanOrEqual(4);
-    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuemax', '4');
+    // Clean title, description, topic input, and single-row controls
+    expect(screen.getByRole('heading', { level: 1, name: /siapkan materi kuis/i })).toBeInTheDocument();
+    expect(screen.getByLabelText(/topik kuis/i)).toHaveValue('Biologi');
+    expect(screen.getByRole('button', { name: /unggah lampiran/i })).toBeInTheDocument();
 
-    // Accurate dynamic detection badge (context only -> "Catatan Terdeteksi", NOT "Konteks & File")
-    expect(screen.getByText(/cakupan penggunaan sumber materi/i)).toBeInTheDocument();
-    expect(screen.getByText('Catatan Terdeteksi')).toBeInTheDocument();
-    expect(screen.queryByText(/konteks & file terdeteksi/i)).not.toBeInTheDocument();
+    // Active indicator shown on Konteks Materi icon when materialContext is present
+    const contextBtn = screen.getByRole('button', { name: /konteks materi aktif/i });
+    expect(screen.getByTestId('context-active-indicator')).toBeInTheDocument();
 
-    // Accessible radiogroup with roving tabIndex and keyboard arrow navigation
-    const prioritizedBtn = screen.getByRole('radio', { name: /referensi diprioritaskan/i });
-    const strictBtn = screen.getByRole('radio', { name: /hanya dari sumber ini/i });
-    expect(prioritizedBtn).toHaveAttribute('tabindex', '0');
-    expect(strictBtn).toHaveAttribute('tabindex', '-1');
-
-    fireEvent.keyDown(prioritizedBtn, { key: 'ArrowRight' });
+    // Source Strictness Dropdown opens listbox and updates value
+    const scopeTrigger = screen.getByRole('button', { name: /cakupan penggunaan sumber/i });
+    fireEvent.click(scopeTrigger);
+    expect(screen.getByRole('listbox', { name: /cakupan penggunaan sumber materi/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('option', { name: /hanya dari sumber ini/i }));
     expect(onSourceStrictnessChange).toHaveBeenCalledWith('strict_only');
-
-    fireEvent.click(strictBtn);
-    expect(onSourceStrictnessChange).toHaveBeenCalledWith('strict_only');
-
-    // Starter Quest 1-click fills topic
-    fireEvent.click(screen.getByRole('button', { name: /termodinamika/i }));
-    expect(onTopicChange).toHaveBeenCalledWith('Termodinamika Hukum I & II');
 
     // Power-user Ctrl+Enter shortcut advances when ready
     fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
     expect(onContinue).toHaveBeenCalledTimes(1);
+
+    // Clicking Konteks Materi icon transitions to dedicated MaterialContextPage
+    fireEvent.click(contextBtn);
+    const editor = await screen.findByLabelText(/editor konteks materi/i);
+    expect(editor).toHaveValue('Fotosintesis terjadi pada kloroplas.');
+    fireEvent.change(editor, { target: { value: 'Reaksi terang & siklus Calvin.' } });
+    expect(onMaterialContextChange).toHaveBeenCalledWith('Reaksi terang & siklus Calvin.');
+
+    // Clicking "Simpan & Kembali" transitions back to main Halaman Materi
+    fireEvent.click(screen.getByRole('button', { name: /simpan & kembali/i }));
+    expect(await screen.findByRole('heading', { level: 1, name: /siapkan materi kuis/i })).toBeInTheDocument();
   });
 
-  it('surfaces error-file blocker guidance clearly on IntakePage when only failed files exist', () => {
+  it('displays chatbot-style attachments above topic input with accessible preview modal and handles error files', () => {
+    const docFile = new File(['Hukum Newton I dan II'], 'catatan-fisika.txt', { type: 'text/plain' });
     const failedFile = new File(['bad'], 'rusak.exe', { type: 'application/octet-stream' });
-    render(
+    const onRemoveMaterial = vi.fn();
+
+    const { rerender } = render(
+      <IntakePage
+        topic=""
+        onTopicChange={vi.fn()}
+        materialContext=""
+        onMaterialContextChange={vi.fn()}
+        sourceStrictness="prioritized"
+        onSourceStrictnessChange={vi.fn()}
+        materials={[
+          {
+            id: 'doc-1',
+            file: docFile,
+            name: 'catatan-fisika.txt',
+            size: 1024,
+            mimeType: 'text/plain',
+            category: 'text',
+            extractedText: 'Hukum Newton I menyatakan kelembaman benda.',
+            isNativeMultimodal: false,
+            status: 'ready',
+          },
+        ]}
+        onAddFiles={vi.fn()}
+        onRemoveMaterial={onRemoveMaterial}
+        onContinue={vi.fn()}
+      />
+    );
+
+    // No active context dot when materialContext is empty
+    expect(screen.queryByTestId('context-active-indicator')).not.toBeInTheDocument();
+
+    // Attachment chip is clickable and opens accessible viewer modal with extracted text
+    fireEvent.click(screen.getByRole('button', { name: /buka pratinjau catatan-fisika\.txt/i }));
+    expect(screen.getByRole('dialog', { name: /catatan-fisika\.txt/i })).toBeInTheDocument();
+    expect(screen.getByText(/hukum newton i menyatakan kelembaman benda/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /tutup pratinjau lampiran/i }));
+
+    // Only failed file -> Continue stays disabled & shows concise error notice
+    rerender(
       <IntakePage
         topic=""
         onTopicChange={vi.fn()}
@@ -159,13 +200,12 @@ describe('IntakePage, ConfigPage, Adaptive QuizTakingPage, ResultPage & History'
           },
         ]}
         onAddFiles={vi.fn()}
-        onRemoveMaterial={vi.fn()}
+        onRemoveMaterial={onRemoveMaterial}
         onContinue={vi.fn()}
       />
     );
 
-    expect(screen.getByText(/format file "\.exe" belum didukung/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/1 file gagal dibaca/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/1 lampiran gagal dibaca/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /lanjut ke konfigurasi/i })).toBeDisabled();
   });
 
