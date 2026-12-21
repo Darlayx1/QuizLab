@@ -51,7 +51,7 @@ export function OrderingQuestionInput({
             <button
               type="button"
               onClick={() => onChange([...activeOrder])}
-              className="inline-flex items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50/70 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300"
+              className="inline-flex items-center gap-1 rounded-xl bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-300"
             >
               <Check className="h-3 w-3" />
               {ui.orderingConfirmCurrent}
@@ -75,12 +75,12 @@ export function OrderingQuestionInput({
               key={itemIdx}
               value={itemIdx}
               dragListener={!disabled}
-              className={`flex items-center gap-3 rounded-2xl border p-3.5 transition-colors select-none sm:p-4 ${
+              className={`flex items-center gap-3 rounded-2xl p-3.5 transition-colors select-none sm:p-4 ${
                 disabled
-                  ? 'cursor-default border-zinc-200/80 bg-zinc-50/60 dark:border-zinc-800 dark:bg-zinc-950/50'
+                  ? 'surface-control cursor-default opacity-80'
                   : isConfirmed
-                    ? 'cursor-grab border-indigo-200/90 bg-white shadow-2xs active:cursor-grabbing dark:border-indigo-500/35 dark:bg-zinc-900'
-                    : 'cursor-grab border-zinc-200/90 bg-zinc-50/40 hover:border-zinc-300 hover:bg-white active:cursor-grabbing dark:border-zinc-800 dark:bg-zinc-950/50 dark:hover:border-zinc-700'
+                    ? 'surface-control cursor-grab ring-1 ring-indigo-400/40 active:cursor-grabbing dark:ring-indigo-500/35'
+                    : 'surface-control cursor-grab hover:bg-zinc-200/65 active:cursor-grabbing dark:hover:bg-zinc-800/80'
               }`}
             >
               <div className="flex shrink-0 items-center gap-2">
@@ -106,7 +106,7 @@ export function OrderingQuestionInput({
                       handleMove(visualPos, visualPos - 1);
                     }}
                     aria-label={`Geser item ${visualPos + 1} ke atas`}
-                    className="rounded-lg border border-zinc-200 bg-white p-1.5 text-zinc-600 transition-colors hover:bg-zinc-100 disabled:opacity-30 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                    className="rounded-lg bg-[var(--bg-surface)] p-1.5 text-zinc-600 transition-colors hover:bg-zinc-200/80 disabled:opacity-30 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
                   >
                     <ArrowUp className="h-3.5 w-3.5" />
                   </button>
@@ -118,7 +118,7 @@ export function OrderingQuestionInput({
                       handleMove(visualPos, visualPos + 1);
                     }}
                     aria-label={`Geser item ${visualPos + 1} ke bawah`}
-                    className="rounded-lg border border-zinc-200 bg-white p-1.5 text-zinc-600 transition-colors hover:bg-zinc-100 disabled:opacity-30 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                    className="rounded-lg bg-[var(--bg-surface)] p-1.5 text-zinc-600 transition-colors hover:bg-zinc-200/80 disabled:opacity-30 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
                   >
                     <ArrowDown className="h-3.5 w-3.5" />
                   </button>

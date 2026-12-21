@@ -12,6 +12,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useState } from 'react';
+import { SLIDE_HORIZONTAL, SPRING_BOUNCY, SPRING_SNAPPY } from '../../constants/motion';
 import { OPTION_LETTERS } from '../../constants/presets';
 import { getQuizUiText } from '../../constants/quizLabels';
 import { isMatchingAnswerMap } from '../../services/gradingService';
@@ -33,6 +34,7 @@ interface QuestionCardProps {
   question: QuizQuestion;
   questionIndex: number;
   totalQuestions: number;
+  direction?: number;
   quizType: QuizType;
   language: QuizLanguage;
   studyMode: StudyMode;
@@ -53,6 +55,7 @@ export function QuestionCard({
   question,
   questionIndex,
   totalQuestions,
+  direction = 1,
   quizType,
   language,
   studyMode,
@@ -81,22 +84,22 @@ export function QuestionCard({
   const evalBannerTone = instantEvaluation
     ? {
         correct: {
-          box: 'border-emerald-200 bg-emerald-50/70 text-emerald-950 dark:border-emerald-500/35 dark:bg-emerald-500/12 dark:text-emerald-100',
+          box: 'bg-emerald-50/90 text-emerald-950 dark:bg-emerald-500/15 dark:text-emerald-100',
           icon: CheckCircle2,
           iconColor: 'text-emerald-600 dark:text-emerald-400',
         },
         partial: {
-          box: 'border-amber-200 bg-amber-50/70 text-amber-950 dark:border-amber-500/35 dark:bg-amber-500/12 dark:text-amber-100',
+          box: 'bg-amber-50/90 text-amber-950 dark:bg-amber-500/15 dark:text-amber-100',
           icon: MinusCircle,
           iconColor: 'text-amber-600 dark:text-amber-400',
         },
         incorrect: {
-          box: 'border-rose-200 bg-rose-50/70 text-rose-950 dark:border-rose-500/35 dark:bg-rose-500/12 dark:text-rose-100',
+          box: 'bg-rose-50/90 text-rose-950 dark:bg-rose-500/15 dark:text-rose-100',
           icon: XCircle,
           iconColor: 'text-rose-600 dark:text-rose-400',
         },
         unanswered: {
-          box: 'border-zinc-200 bg-zinc-50 text-zinc-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200',
+          box: 'bg-[var(--bg-surface)] text-zinc-800 dark:text-zinc-200',
           icon: MinusCircle,
           iconColor: 'text-zinc-500',
         },
@@ -106,14 +109,15 @@ export function QuestionCard({
   return (
     <motion.div
       key={question.id}
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -8 }}
-      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-      className="rounded-3xl border border-zinc-200/90 bg-white p-5 shadow-[0_6px_28px_rgba(9,9,11,0.03)] sm:p-7 dark:border-zinc-800/90 dark:bg-zinc-900/80 dark:shadow-none"
+      custom={direction}
+      variants={SLIDE_HORIZONTAL}
+      initial="enter"
+      animate="center"
+      exit="exit"
+      className="surface-section border-b-0 sm:p-7"
     >
       {/* Question Header */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-2.5 border-b border-zinc-100 pb-4 dark:border-zinc-800/80">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2.5 border-b border-zinc-200/75 pb-4 dark:border-zinc-800/80">
         <div className="flex items-center gap-2.5">
           <span className="inline-flex h-7 items-center rounded-lg bg-zinc-950 px-2.5 font-mono text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950">
             #{questionIndex + 1}
@@ -122,57 +126,60 @@ export function QuestionCard({
             dari {totalQuestions} pertanyaan
           </span>
           {isLearningMode && (
-            <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+            <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
               Mode Belajar
             </span>
           )}
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Hint Toggle (Learning Mode Only) */}
           {isLearningMode && question.hint && (
-            <button
+            <motion.button
+              whileTap={{ scale: 0.95 }}
+              transition={SPRING_SNAPPY}
               type="button"
               onClick={() => setHintVisible((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-all active:scale-95 ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-colors ${
                 hintVisible
-                  ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-500/40 dark:bg-indigo-500/15 dark:text-indigo-300'
-                  : 'border-zinc-200 bg-white text-zinc-600 hover:border-indigo-300 hover:text-indigo-600 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300'
+                  ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300'
+                  : 'surface-control text-zinc-600 hover:bg-indigo-50 hover:text-indigo-600 dark:text-zinc-300'
               }`}
             >
               <Lightbulb className="h-3.5 w-3.5" />
               <span>{hintVisible ? ui.hintHide : ui.hintShow}</span>
-            </button>
+            </motion.button>
           )}
 
           {navigationMode === 'free' && (
-            <button
+            <motion.button
+              whileTap={{ scale: 0.95 }}
+              transition={SPRING_SNAPPY}
               type="button"
               onClick={onToggleFlag}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-all active:scale-95 ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-colors ${
                 isFlagged
-                  ? 'border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300'
-                  : 'border-zinc-200 bg-white text-zinc-500 hover:border-zinc-300 hover:text-zinc-800 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-200'
+                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
+                  : 'surface-control text-zinc-500 hover:bg-zinc-200/75 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
               }`}
             >
               <Flag className={`h-3.5 w-3.5 ${isFlagged ? 'fill-current' : ''}`} />
               <span>{isFlagged ? 'Ditandai' : 'Ragu-ragu'}</span>
-            </button>
+            </motion.button>
           )}
         </div>
       </div>
 
-      {/* Progressive Hint Drawer (Learning Mode) */}
+      {/* Progressive Hint Drawer */}
       <AnimatePresence initial={false}>
         {isLearningMode && hintVisible && question.hint && (
           <motion.div
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.18 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
             className="mb-5 overflow-hidden"
           >
-            <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/60 p-3.5 text-xs leading-relaxed text-indigo-950 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-100">
+            <div className="rounded-2xl bg-indigo-50/85 p-3.5 text-xs leading-relaxed text-indigo-950 dark:bg-indigo-500/12 dark:text-indigo-100">
               <div className="mb-1 flex items-center gap-1.5 font-semibold text-indigo-700 dark:text-indigo-300">
                 <Lightbulb className="h-3.5 w-3.5" />
                 <span>{ui.hintTitle}</span>
@@ -187,7 +194,7 @@ export function QuestionCard({
       <div className="max-w-[72ch] text-zinc-950 dark:text-zinc-50">
         <MarkdownContent
           content={question.question}
-          className="text-[15.5px] font-medium leading-[1.72] sm:text-[17px]"
+          className="text-[15.5px] font-medium leading-[1.74] sm:text-[17px]"
         />
       </div>
 
@@ -203,27 +210,30 @@ export function QuestionCard({
                 inputsLocked && selected && idx !== question.correctOptionIndex;
 
               let optClass =
-                'border-zinc-200/90 bg-zinc-50/40 hover:border-zinc-300 hover:bg-white dark:border-zinc-800 dark:bg-zinc-950/40 dark:hover:border-zinc-700 dark:hover:bg-zinc-900';
+                'surface-control hover:bg-zinc-200/65 dark:hover:bg-zinc-800/80';
               if (showCorrectHighlight) {
                 optClass =
-                  'border-emerald-400 bg-emerald-50/75 ring-2 ring-emerald-500/15 dark:border-emerald-500/50 dark:bg-emerald-500/15';
+                  'bg-emerald-50/90 ring-1 ring-emerald-500/45 dark:bg-emerald-500/15';
               } else if (showWrongHighlight) {
                 optClass =
-                  'border-rose-400 bg-rose-50/75 ring-2 ring-rose-500/15 dark:border-rose-500/50 dark:bg-rose-500/15';
+                  'bg-rose-50/90 ring-1 ring-rose-500/45 dark:bg-rose-500/15';
               } else if (selected) {
                 optClass =
-                  'border-indigo-500 bg-indigo-50/60 ring-2 ring-indigo-500/15 dark:border-indigo-400 dark:bg-indigo-500/12';
+                  'bg-indigo-50/90 ring-1 ring-indigo-500/45 dark:bg-indigo-500/15';
               }
 
               return (
-                <button
+                <motion.button
                   key={idx}
+                  whileHover={inputsLocked ? undefined : { scale: 1.005 }}
+                  whileTap={inputsLocked ? undefined : { scale: 0.99 }}
+                  transition={SPRING_SNAPPY}
                   type="button"
                   role="radio"
                   aria-checked={selected}
                   disabled={inputsLocked}
                   onClick={() => onAnswerChange(idx)}
-                  className={`group flex w-full items-start gap-3.5 rounded-2xl border p-3.5 text-left transition-all duration-150 active:scale-[0.995] disabled:cursor-default sm:p-4 ${optClass}`}
+                  className={`group flex w-full items-start gap-3.5 rounded-2xl p-3.5 text-left transition-colors disabled:cursor-default sm:p-4 ${optClass}`}
                 >
                   <span
                     className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold transition-colors ${
@@ -233,7 +243,7 @@ export function QuestionCard({
                           ? 'bg-rose-600 text-white'
                           : selected
                             ? 'bg-indigo-600 text-white dark:bg-indigo-500'
-                            : 'border border-zinc-200 bg-white text-zinc-600 group-hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300'
+                            : 'bg-[var(--bg-surface)] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
                     }`}
                   >
                     {letter}
@@ -242,9 +252,16 @@ export function QuestionCard({
                     <MarkdownContent content={optText} />
                   </div>
                   {selected && !inputsLocked && (
-                    <CheckCircle2 className="mt-1 h-4.5 w-4.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                    <motion.span
+                      initial={{ scale: 0 }}
+                      animate={{ scale: 1 }}
+                      transition={SPRING_BOUNCY}
+                      className="mt-1 shrink-0"
+                    >
+                      <CheckCircle2 className="h-4.5 w-4.5 text-indigo-600 dark:text-indigo-400" />
+                    </motion.span>
                   )}
-                </button>
+                </motion.button>
               );
             })}
           </div>
@@ -261,21 +278,24 @@ export function QuestionCard({
               const isWrongChoice = inputsLocked && selected && !isCorrectChoice;
 
               return (
-                <button
+                <motion.button
                   key={String(item.value)}
+                  whileHover={inputsLocked ? undefined : { scale: 1.01 }}
+                  whileTap={inputsLocked ? undefined : { scale: 0.985 }}
+                  transition={SPRING_SNAPPY}
                   type="button"
                   role="radio"
                   aria-checked={selected}
                   disabled={inputsLocked}
                   onClick={() => onAnswerChange(item.value)}
-                  className={`flex items-center justify-between rounded-2xl border p-4 text-left transition-all active:scale-[0.99] disabled:cursor-default sm:p-5 ${
+                  className={`flex items-center justify-between rounded-2xl p-4 text-left transition-colors disabled:cursor-default sm:p-5 ${
                     isCorrectChoice
-                      ? 'border-emerald-400 bg-emerald-50/75 ring-2 ring-emerald-500/15 dark:border-emerald-500/50 dark:bg-emerald-500/15'
+                      ? 'bg-emerald-50/90 ring-1 ring-emerald-500/45 dark:bg-emerald-500/15'
                       : isWrongChoice
-                        ? 'border-rose-400 bg-rose-50/75 ring-2 ring-rose-500/15 dark:border-rose-500/50 dark:bg-rose-500/15'
+                        ? 'bg-rose-50/90 ring-1 ring-rose-500/45 dark:bg-rose-500/15'
                         : selected
-                          ? 'border-indigo-500 bg-indigo-50/60 ring-2 ring-indigo-500/15 dark:border-indigo-400 dark:bg-indigo-500/12'
-                          : 'border-zinc-200/90 bg-zinc-50/40 hover:border-zinc-300 hover:bg-white dark:border-zinc-800 dark:bg-zinc-950/40 dark:hover:border-zinc-700'
+                          ? 'bg-indigo-50/90 ring-1 ring-indigo-500/45 dark:bg-indigo-500/15'
+                          : 'surface-control hover:bg-zinc-200/65 dark:hover:bg-zinc-800/80'
                   }`}
                 >
                   <div>
@@ -285,19 +305,19 @@ export function QuestionCard({
                     <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{item.sub}</p>
                   </div>
                   <div
-                    className={`flex h-8 w-8 items-center justify-center rounded-xl font-mono text-xs font-bold ${
+                    className={`flex h-8 w-8 items-center justify-center rounded-xl font-mono text-xs font-bold transition-colors ${
                       isCorrectChoice
                         ? 'bg-emerald-600 text-white'
                         : isWrongChoice
                           ? 'bg-rose-600 text-white'
                           : selected
                             ? 'bg-indigo-600 text-white dark:bg-indigo-500'
-                            : 'border border-zinc-200 bg-white text-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400'
+                            : 'bg-[var(--bg-surface)] text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
                     }`}
                   >
                     {selected ? <Check className="h-4 w-4" /> : item.shortcut}
                   </div>
-                </button>
+                </motion.button>
               );
             })}
           </div>
@@ -345,7 +365,7 @@ export function QuestionCard({
               onChange={(e) => onAnswerChange(e.target.value)}
               placeholder={ui.shortAnswerPlaceholder}
               autoFocus
-              className="w-full rounded-2xl border border-zinc-200 bg-zinc-50/60 px-4 py-3.5 text-sm text-zinc-950 placeholder:text-zinc-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-500/10 disabled:opacity-75 sm:text-base dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+              className="surface-control w-full rounded-2xl px-4 py-3.5 text-sm text-zinc-950 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/35 disabled:opacity-75 sm:text-base dark:text-zinc-100"
             />
             <div className="mt-2 flex items-center justify-between text-xs text-zinc-400 dark:text-zinc-500">
               <span>{ui.shortAnswerHelper}</span>
@@ -369,7 +389,7 @@ export function QuestionCard({
               disabled={inputsLocked}
               onChange={(e) => onAnswerChange(e.target.value)}
               placeholder={ui.essayPlaceholder}
-              className="w-full resize-y rounded-2xl border border-zinc-200 bg-zinc-50/60 px-4 py-3.5 text-sm leading-relaxed text-zinc-950 placeholder:text-zinc-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-500/10 disabled:opacity-75 sm:text-[15px] dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+              className="surface-control w-full resize-y rounded-2xl px-4 py-3.5 text-sm leading-relaxed text-zinc-950 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/35 disabled:opacity-75 sm:text-[15px] dark:text-zinc-100"
             />
             <div className="mt-2 flex items-center justify-between text-xs text-zinc-400 dark:text-zinc-500">
               <span>{ui.essayHelper}</span>
@@ -379,34 +399,37 @@ export function QuestionCard({
         )}
       </div>
 
-      {/* Learning Mode: Check Answer Button & Instant Feedback / Explanation Drawer */}
+      {/* Learning Mode: Check Answer Button & Instant Feedback */}
       {isLearningMode && (
-        <div className="mt-6 border-t border-zinc-100 pt-5 dark:border-zinc-800/80">
+        <div className="mt-6 border-t border-zinc-200/75 pt-5 dark:border-zinc-800/80">
           {!isChecked ? (
-            <button
+            <motion.button
+              whileHover={hasAnswer ? { scale: 1.02 } : undefined}
+              whileTap={hasAnswer ? { scale: 0.96 } : undefined}
+              transition={SPRING_SNAPPY}
               type="button"
               disabled={!hasAnswer}
               onClick={onCheckAnswer}
-              className="inline-flex items-center gap-2 rounded-2xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-all hover:bg-indigo-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 sm:text-sm"
+              className="cta-shimmer inline-flex items-center gap-2 rounded-2xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40 sm:text-sm"
             >
               <Eye className="h-4 w-4" />
               <span>{ui.checkAnswer}</span>
-            </button>
+            </motion.button>
           ) : (
             <motion.div
-              initial={{ opacity: 0, y: 6 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
+              transition={SPRING_SNAPPY}
               className="space-y-3"
             >
-              {/* Instant Score & Status Banner */}
               {instantEvaluation && evalBannerTone && (
-                <div className={`rounded-2xl border p-4 ${evalBannerTone.box}`}>
+                <div className={`rounded-2xl p-4 ${evalBannerTone.box}`}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 font-display text-sm font-bold">
                       <evalBannerTone.icon className={`h-4.5 w-4.5 ${evalBannerTone.iconColor}`} />
                       <span>{ui.statusLabels[instantEvaluation.status]}</span>
                     </div>
-                    <span className="rounded-lg bg-white/75 px-2.5 py-0.5 font-mono text-xs font-bold text-zinc-900 dark:bg-zinc-950/60 dark:text-zinc-100">
+                    <span className="rounded-lg bg-white/80 px-2.5 py-0.5 font-mono text-xs font-bold text-zinc-900 dark:bg-zinc-950/60 dark:text-zinc-100">
                       {ui.scoreLabel}: {instantEvaluation.score}/100
                     </span>
                   </div>
@@ -416,19 +439,20 @@ export function QuestionCard({
                 </div>
               )}
 
-              {/* Open-ended Reference Answer + Rubric + Optional Single-Item AI Grade */}
               {isOpenEnded && (
-                <div className="rounded-2xl border border-emerald-200/90 bg-emerald-50/50 p-4 dark:border-emerald-500/30 dark:bg-emerald-500/10">
+                <div className="rounded-2xl bg-emerald-50/80 p-4 dark:bg-emerald-500/10">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                       {ui.referenceAnswerLabel}
                     </span>
                     {!instantEvaluation && canGradeSingleWithAi && onEvaluateSingleWithAi && (
-                      <button
+                      <motion.button
+                        whileTap={{ scale: 0.96 }}
+                        transition={SPRING_SNAPPY}
                         type="button"
                         disabled={isGradingSingle}
                         onClick={onEvaluateSingleWithAi}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1.5 text-[11px] font-semibold text-white transition-all hover:bg-indigo-500 disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-indigo-500 disabled:opacity-50"
                       >
                         {isGradingSingle ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -438,7 +462,7 @@ export function QuestionCard({
                         <span>
                           {isGradingSingle ? ui.evaluatingSingle : ui.evaluateWithAiSingle}
                         </span>
-                      </button>
+                      </motion.button>
                     )}
                   </div>
                   <div className="mt-1.5 text-sm text-emerald-950 dark:text-emerald-100">
@@ -459,9 +483,8 @@ export function QuestionCard({
                 </div>
               )}
 
-              {/* Correct Order Preview for Ordering in Learning Mode */}
               {quizType === 'ordering' && question.orderingItems && (
-                <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-3.5 dark:border-emerald-500/25 dark:bg-emerald-500/10">
+                <div className="rounded-2xl bg-emerald-50/75 p-3.5 dark:bg-emerald-500/10">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                     {ui.correctOrderTitle}
                   </span>
@@ -476,9 +499,8 @@ export function QuestionCard({
                 </div>
               )}
 
-              {/* Correct Pairs Preview for Matching in Learning Mode */}
               {quizType === 'matching' && question.matchingPairs && (
-                <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-3.5 dark:border-emerald-500/25 dark:bg-emerald-500/10">
+                <div className="rounded-2xl bg-emerald-50/75 p-3.5 dark:bg-emerald-500/10">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                     {ui.correctPairsTitle}
                   </span>
@@ -495,8 +517,7 @@ export function QuestionCard({
                 </div>
               )}
 
-              {/* Integrated Explanation */}
-              <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/80 p-4 text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-zinc-300">
+              <div className="surface-control rounded-2xl p-4 text-zinc-700 dark:text-zinc-300">
                 <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200">
                   <BookOpen className="h-3.5 w-3.5 text-indigo-500" />
                   <span>{ui.explanationTitle}</span>

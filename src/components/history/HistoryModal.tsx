@@ -10,6 +10,12 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  MODAL_OVERLAY_VARIANTS,
+  MODAL_WINDOW_VARIANTS,
+  SPRING_SNAPPY,
+} from '../../constants/motion';
 import { QUIZ_TYPES, getQuizTypeMeta } from '../../constants/presets';
 import { formatDurationClock } from '../../hooks/useQuizTimer';
 import {
@@ -80,7 +86,7 @@ export function HistoryModal({
     });
   }, [entries, query, typeFilter]);
 
-  return (
+  const modalNode = (
     <AnimatePresence>
       {open && (
         <div
@@ -90,19 +96,20 @@ export function HistoryModal({
           className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
         >
           <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            variants={MODAL_OVERLAY_VARIANTS}
+            initial="initial"
+            animate="animate"
+            exit="exit"
             onClick={onClose}
-            className="fixed inset-0 bg-zinc-950/50 backdrop-blur-xs"
+            className="fixed inset-0 bg-zinc-950/45 backdrop-blur-sm"
           />
 
           <motion.div
-            initial={{ opacity: 0, y: 24, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.98 }}
-            transition={{ type: 'spring', stiffness: 380, damping: 34 }}
-            className="relative z-10 flex max-h-[88dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl border border-zinc-200 bg-white shadow-2xl sm:rounded-3xl dark:border-zinc-800 dark:bg-zinc-900"
+            variants={MODAL_WINDOW_VARIANTS}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            className="relative z-10 flex max-h-[88dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl border border-zinc-200 bg-white sm:rounded-3xl dark:border-zinc-800 dark:bg-zinc-900"
           >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4 sm:px-6 dark:border-zinc-800">
@@ -116,7 +123,7 @@ export function HistoryModal({
                       Riwayat Kuis
                     </h2>
                     {entries.length > 0 && (
-                      <span className="rounded-full bg-zinc-100 px-2 py-0.5 font-mono text-[11px] font-medium text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+                      <span className="rounded-full bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                         {entries.length} kuis
                       </span>
                     )}
@@ -131,7 +138,7 @@ export function HistoryModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Tutup riwayat"
-                className="rounded-xl border border-zinc-200 p-2 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                className="rounded-xl bg-[var(--bg-surface)] p-2 text-zinc-500 transition-colors hover:bg-zinc-200/80 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -140,7 +147,7 @@ export function HistoryModal({
             {/* Body */}
             <div className="flex-1 overflow-y-auto p-5 sm:p-6">
               {entries.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-zinc-200 bg-zinc-50/60 px-6 py-12 text-center dark:border-zinc-800 dark:bg-zinc-950/50">
+                <div className="rounded-2xl border border-dashed border-zinc-200 bg-[var(--bg-surface)] px-6 py-12 text-center dark:border-zinc-800">
                   <History className="mx-auto h-8 w-8 text-zinc-300 dark:text-zinc-700" />
                   <p className="mt-3 font-display text-sm font-semibold text-zinc-800 dark:text-zinc-200">
                     Belum ada riwayat kuis
@@ -160,14 +167,14 @@ export function HistoryModal({
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                         placeholder="Cari judul atau topik kuis..."
-                        className="w-full rounded-xl border border-zinc-200 bg-zinc-50/70 py-2 pl-9 pr-3 text-xs text-zinc-950 placeholder:text-zinc-400 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+                        className="w-full rounded-xl bg-[var(--bg-surface)] py-2 pl-9 pr-3 text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:text-zinc-100"
                       />
                     </div>
                     <select
                       value={typeFilter}
                       onChange={(e) => setTypeFilter(e.target.value as 'all' | QuizType)}
                       aria-label="Filter tipe soal riwayat"
-                      className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-700 focus:border-indigo-500 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300"
+                      className="rounded-xl bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-zinc-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:text-zinc-300"
                     >
                       <option value="all">Semua Tipe Soal</option>
                       {QUIZ_TYPES.map((t) => (
@@ -197,7 +204,7 @@ export function HistoryModal({
                         return (
                           <div
                             key={entry.id}
-                            className="rounded-2xl border border-zinc-200/90 bg-white p-3.5 transition-colors hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-950/60 dark:hover:border-zinc-700"
+                            className="rounded-2xl bg-[var(--bg-surface)] p-4 transition-colors"
                           >
                             <div className="flex items-start justify-between gap-3">
                               <div className="min-w-0 flex-1">
@@ -205,7 +212,7 @@ export function HistoryModal({
                                   {entry.quiz.title}
                                 </h3>
                                 <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                                  <span className="rounded-md bg-zinc-100 px-1.5 py-0.5 font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                                  <span className="rounded-md bg-white px-1.5 py-0.5 font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
                                     {typeMeta.shortLabel}
                                   </span>
                                   <span>{entry.quiz.questions.length} soal</span>
@@ -228,33 +235,39 @@ export function HistoryModal({
                               </span>
                             </div>
 
-                            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-2.5 dark:border-zinc-800/80">
+                            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200/75 pt-2.5 dark:border-zinc-800/80">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <button
+                                <motion.button
+                                  whileTap={{ scale: 0.96 }}
+                                  transition={SPRING_SNAPPY}
                                   type="button"
                                   onClick={() => onOpenResult(entry)}
-                                  className="inline-flex items-center gap-1 rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                                  className="inline-flex items-center gap-1 rounded-xl bg-white px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 transition-colors hover:bg-zinc-200/75 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
                                 >
                                   <Eye className="h-3 w-3" />
                                   Lihat Hasil
-                                </button>
-                                <button
+                                </motion.button>
+                                <motion.button
+                                  whileTap={{ scale: 0.96 }}
+                                  transition={SPRING_SNAPPY}
                                   type="button"
                                   onClick={() => onRetakeEntry(entry)}
                                   className="inline-flex items-center gap-1 rounded-xl bg-zinc-950 px-2.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-zinc-800 dark:bg-indigo-500 dark:hover:bg-indigo-400"
                                 >
                                   <RotateCcw className="h-3 w-3" />
                                   Kerjakan Ulang
-                                </button>
+                                </motion.button>
                                 {wrongCount > 0 && (
-                                  <button
+                                  <motion.button
+                                    whileTap={{ scale: 0.96 }}
+                                    transition={SPRING_SNAPPY}
                                     type="button"
                                     onClick={() => onDrillWrongEntry(entry)}
-                                    className="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300"
+                                    className="inline-flex items-center gap-1 rounded-xl bg-amber-100/90 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900 transition-colors hover:bg-amber-200/80 dark:bg-amber-500/18 dark:text-amber-300"
                                   >
                                     <Target className="h-3 w-3" />
                                     Ulangi Salah ({wrongCount})
-                                  </button>
+                                  </motion.button>
                                 )}
                               </div>
 
@@ -278,7 +291,7 @@ export function HistoryModal({
 
             {/* Footer */}
             {entries.length > 0 && (
-              <div className="flex items-center justify-between border-t border-zinc-100 bg-zinc-50/70 px-5 py-3 sm:px-6 dark:border-zinc-800 dark:bg-zinc-950/60">
+              <div className="flex items-center justify-between border-t border-zinc-100 bg-[var(--bg-surface)] px-5 py-3 sm:px-6 dark:border-zinc-800">
                 {confirmClear ? (
                   <div className="flex items-center gap-2 text-xs">
                     <span className="font-medium text-rose-600 dark:text-rose-400">
@@ -297,7 +310,7 @@ export function HistoryModal({
                     <button
                       type="button"
                       onClick={() => setConfirmClear(false)}
-                      className="rounded-lg border border-zinc-200 px-2.5 py-1 text-zinc-600 dark:border-zinc-700 dark:text-zinc-300"
+                      className="rounded-lg bg-white px-2.5 py-1 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
                     >
                       Batal
                     </button>
@@ -306,7 +319,7 @@ export function HistoryModal({
                   <button
                     type="button"
                     onClick={() => setConfirmClear(true)}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-zinc-400 transition-colors hover:text-rose-600"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-zinc-500 transition-colors hover:text-rose-600"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     Bersihkan Riwayat
@@ -316,7 +329,7 @@ export function HistoryModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="rounded-xl border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                  className="rounded-xl bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-200/75 dark:bg-zinc-800 dark:text-zinc-200"
                 >
                   Tutup
                 </button>
@@ -327,4 +340,7 @@ export function HistoryModal({
       )}
     </AnimatePresence>
   );
+
+  if (typeof document === 'undefined') return modalNode;
+  return createPortal(modalNode, document.body);
 }

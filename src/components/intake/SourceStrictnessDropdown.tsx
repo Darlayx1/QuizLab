@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, ChevronDown, Info, Layers, Lock, Sparkles } from 'lucide-react';
+import { Check, ChevronDown, Layers, Lock, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { SPRING_SNAPPY } from '../../constants/motion';
 import {
   SOURCE_STRICTNESS_OPTIONS,
   getSourceStrictnessMeta,
@@ -10,7 +11,6 @@ import type { SourceStrictness } from '../../types/quiz';
 interface SourceStrictnessDropdownProps {
   value: SourceStrictness;
   onChange: (value: SourceStrictness) => void;
-  hasSourceMaterial: boolean;
 }
 
 function getStrictnessAccent(id: SourceStrictness) {
@@ -19,8 +19,8 @@ function getStrictnessAccent(id: SourceStrictness) {
       return {
         icon: Sparkles,
         triggerActive:
-          'border-sky-300/90 border-b-sky-400/80 bg-sky-50/75 text-sky-800 hover:border-sky-400 dark:border-sky-500/40 dark:border-b-sky-600/80 dark:bg-sky-500/15 dark:text-sky-200',
-        iconBox: 'bg-sky-100/90 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300',
+          'bg-sky-100/90 text-sky-800 hover:bg-sky-200/75 dark:bg-sky-500/20 dark:text-sky-200 dark:hover:bg-sky-500/30',
+        iconBox: 'bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300',
         iconColor: 'text-sky-600 dark:text-sky-400',
         checkColor: 'text-sky-600 dark:text-sky-400',
       };
@@ -28,8 +28,8 @@ function getStrictnessAccent(id: SourceStrictness) {
       return {
         icon: Layers,
         triggerActive:
-          'border-indigo-300/90 border-b-indigo-400/80 bg-indigo-50/75 text-indigo-800 hover:border-indigo-400 dark:border-indigo-500/40 dark:border-b-indigo-600/80 dark:bg-indigo-500/15 dark:text-indigo-200',
-        iconBox: 'bg-indigo-100/90 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300',
+          'bg-indigo-100/90 text-indigo-800 hover:bg-indigo-200/75 dark:bg-indigo-500/20 dark:text-indigo-200 dark:hover:bg-indigo-500/30',
+        iconBox: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300',
         iconColor: 'text-indigo-600 dark:text-indigo-400',
         checkColor: 'text-indigo-600 dark:text-indigo-400',
       };
@@ -37,8 +37,8 @@ function getStrictnessAccent(id: SourceStrictness) {
       return {
         icon: Lock,
         triggerActive:
-          'border-amber-300/90 border-b-amber-400/80 bg-amber-50/80 text-amber-900 hover:border-amber-400 dark:border-amber-500/40 dark:border-b-amber-600/80 dark:bg-amber-500/15 dark:text-amber-200',
-        iconBox: 'bg-amber-100/90 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300',
+          'bg-amber-100/90 text-amber-900 hover:bg-amber-200/75 dark:bg-amber-500/20 dark:text-amber-200 dark:hover:bg-amber-500/30',
+        iconBox: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300',
         iconColor: 'text-amber-600 dark:text-amber-400',
         checkColor: 'text-amber-600 dark:text-amber-400',
       };
@@ -48,7 +48,6 @@ function getStrictnessAccent(id: SourceStrictness) {
 export function SourceStrictnessDropdown({
   value,
   onChange,
-  hasSourceMaterial,
 }: SourceStrictnessDropdownProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -118,45 +117,40 @@ export function SourceStrictnessDropdown({
 
   return (
     <div ref={containerRef} className="relative">
-      <button
+      <motion.button
         ref={triggerRef}
         type="button"
+        whileHover={{ scale: 1.02 }}
+        whileTap={{ scale: 0.96 }}
+        transition={SPRING_SNAPPY}
         onClick={() => setOpen((prev) => !prev)}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={`Cakupan penggunaan sumber: ${activeMeta.label}`}
         title={`Cakupan penggunaan: ${activeMeta.label}`}
-        className={`tactile-key inline-flex h-10 max-w-[152px] items-center gap-1.5 rounded-xl border px-2.5 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1 sm:max-w-none sm:px-3 sm:text-xs dark:focus-visible:ring-offset-zinc-900 ${
-          hasSourceMaterial
-            ? activeAccent.triggerActive
-            : 'border-zinc-200/90 border-b-zinc-300/85 bg-zinc-50/85 text-zinc-600 hover:border-zinc-300 hover:bg-white hover:text-zinc-900 dark:border-zinc-800 dark:border-b-zinc-950 dark:bg-zinc-950/75 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:text-zinc-100'
-        }`}
+        className={`inline-flex h-10 max-w-[152px] items-center gap-1.5 rounded-xl px-3 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:max-w-none sm:text-xs ${activeAccent.triggerActive}`}
       >
-        <ActiveIcon
-          className={`h-3.5 w-3.5 shrink-0 ${
-            hasSourceMaterial ? activeAccent.iconColor : 'text-zinc-500 dark:text-zinc-400'
-          }`}
-        />
+        <ActiveIcon className={`h-3.5 w-3.5 shrink-0 ${activeAccent.iconColor}`} />
         <span className="truncate">{activeMeta.shortLabel}</span>
         <ChevronDown
           className={`h-3.5 w-3.5 shrink-0 opacity-70 transition-transform duration-200 ${
             open ? 'rotate-180' : ''
           }`}
         />
-      </button>
+      </motion.button>
 
       <AnimatePresence>
         {open && (
           <motion.div
             role="listbox"
             aria-label="Cakupan penggunaan sumber materi"
-            initial={{ opacity: 0, y: 6, scale: 0.97 }}
+            initial={{ opacity: 0, y: 6, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 4, scale: 0.97 }}
-            transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-            className="absolute left-0 top-full z-30 mt-1.5 w-[276px] max-w-[calc(100vw-2rem)] origin-top-left overflow-hidden rounded-2xl border border-zinc-200/95 bg-white/98 p-1.5 shadow-[0_16px_40px_-10px_rgba(9,9,11,0.16)] backdrop-blur-xl sm:w-[300px] dark:border-zinc-800 dark:bg-zinc-900/98 dark:shadow-[0_20px_48px_-12px_rgba(0,0,0,0.65)]"
+            exit={{ opacity: 0, y: 4, scale: 0.96 }}
+            transition={SPRING_SNAPPY}
+            className="absolute left-0 top-full z-30 mt-2 w-[276px] max-w-[calc(100vw-2rem)] origin-top-left overflow-hidden rounded-2xl border border-zinc-200 bg-white p-1.5 sm:w-[304px] dark:border-zinc-800 dark:bg-zinc-900"
           >
-            <div className="px-2.5 pb-1 pt-0.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+            <div className="px-2.5 pb-1.5 pt-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
               Cakupan Penggunaan Sumber
             </div>
 
@@ -183,7 +177,7 @@ export function SourceStrictnessDropdown({
                     onKeyDown={(e) => handleOptionKeyDown(e, idx)}
                     className={`flex w-full items-start gap-2.5 rounded-xl p-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                       selected
-                        ? 'bg-zinc-100/90 dark:bg-zinc-800/85'
+                        ? 'bg-[var(--bg-surface)] dark:bg-zinc-800/85'
                         : 'hover:bg-zinc-50 dark:hover:bg-zinc-800/50'
                     }`}
                   >
@@ -210,13 +204,6 @@ export function SourceStrictnessDropdown({
                 );
               })}
             </div>
-
-            {!hasSourceMaterial && (
-              <div className="mt-1.5 flex items-center gap-1.5 border-t border-zinc-100 px-2.5 pb-1 pt-2 text-[10px] text-zinc-400 dark:border-zinc-800 dark:text-zinc-500">
-                <Info className="h-3 w-3 shrink-0" />
-                <span>Diterapkan saat konteks materi atau lampiran tersedia.</span>
-              </div>
-            )}
           </motion.div>
         )}
       </AnimatePresence>

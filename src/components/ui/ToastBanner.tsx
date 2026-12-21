@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertCircle, X } from 'lucide-react';
+import { SPRING_SNAPPY } from '../../constants/motion';
 
 interface ToastBannerProps {
   message: string | null;
@@ -13,11 +14,11 @@ export function ToastBanner({ message, onDismiss }: ToastBannerProps) {
         <motion.div
           role="alert"
           aria-live="assertive"
-          initial={{ opacity: 0, y: -12 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -12 }}
-          transition={{ duration: 0.2 }}
-          className="mb-5 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-3.5 text-sm text-rose-800 shadow-xs dark:border-rose-500/30 dark:bg-rose-950/50 dark:text-rose-200"
+          initial={{ opacity: 0, y: -10, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -10, scale: 0.98 }}
+          transition={SPRING_SNAPPY}
+          className="mb-5 flex items-start gap-3 rounded-2xl border border-rose-200/80 bg-rose-50/85 px-4 py-3.5 text-sm text-rose-800 dark:border-rose-500/30 dark:bg-rose-950/50 dark:text-rose-200"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500 dark:text-rose-400" />
           <p className="flex-1 leading-relaxed">{message}</p>

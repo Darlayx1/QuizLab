@@ -8,10 +8,10 @@
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-studio-bg: #FAFAFA;
-  --color-studio-surface: #FFFFFF;
-  --color-studio-subtle: #F4F4F5;
-  --color-studio-border: #E4E4E7;
+  --color-studio-bg: #FFFFFF;
+  --color-studio-surface: #F4F4F6;
+  --color-studio-subtle: #ECEEF2;
+  --color-studio-border: #E4E4E8;
   --color-studio-ink: #09090B;
   --color-studio-muted: #52525B;
 }
@@ -19,12 +19,13 @@
 @layer base {
   :root {
     color-scheme: light;
-    --bg-canvas: #FAFAFA;
-    --bg-surface: #FFFFFF;
-    --bg-elevated: #FFFFFF;
-    --bg-subtle: #F4F4F5;
-    --border-hairline: #E4E4E7;
-    --border-strong: #D4D4D8;
+    --bg-canvas: #FFFFFF;
+    --bg-surface: #F4F4F6;
+    --bg-surface-strong: #EAECEF;
+    --bg-inner: #FFFFFF;
+    --bg-subtle: #F4F4F6;
+    --border-hairline: #E4E4E8;
+    --border-strong: #D4D4DC;
     --ink-primary: #09090B;
     --ink-secondary: #52525B;
     --ink-tertiary: #71717A;
@@ -35,16 +36,17 @@
   .dark {
     color-scheme: dark;
     --bg-canvas: #09090B;
-    --bg-surface: #111114;
-    --bg-elevated: #18181B;
-    --bg-subtle: #18181B;
+    --bg-surface: #151518;
+    --bg-surface-strong: #1E1E24;
+    --bg-inner: #0F0F12;
+    --bg-subtle: #18181C;
     --border-hairline: #27272A;
     --border-strong: #3F3F46;
     --ink-primary: #FAFAFA;
     --ink-secondary: #A1A1AA;
     --ink-tertiary: #71717A;
     --accent: #818CF8;
-    --accent-soft: rgba(129, 140, 248, 0.12);
+    --accent-soft: rgba(129, 140, 248, 0.14);
   }
 
   html {
@@ -69,19 +71,133 @@
   }
 }
 
-/* Subtle architectural grid backdrop */
-.studio-backdrop {
-  background-image:
-    radial-gradient(circle at 50% -12%, rgba(79, 70, 229, 0.06), transparent 52%),
-    radial-gradient(rgba(9, 9, 11, 0.045) 1px, transparent 1px);
-  background-size: 100% 100%, 24px 24px;
+/* Flat Modern Responsive Surface System (Zero Shadows, Zero Depth Borders) */
+.surface-section {
+  background-color: transparent;
+  border-radius: 0;
+  padding-top: 1.25rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--border-hairline);
 }
 
-.dark .studio-backdrop {
-  background-image:
-    radial-gradient(circle at 50% -12%, rgba(99, 102, 241, 0.13), transparent 52%),
-    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
-  background-size: 100% 100%, 24px 24px;
+@media (min-width: 640px) {
+  .surface-section {
+    background-color: var(--bg-surface);
+    border-radius: 1.5rem;
+    padding: 1.375rem;
+    border-bottom: 0;
+  }
+}
+
+.surface-section-tight {
+  background-color: transparent;
+  border-radius: 0;
+  padding-top: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+@media (min-width: 640px) {
+  .surface-section-tight {
+    background-color: var(--bg-surface);
+    border-radius: 1.5rem;
+    padding: 1.25rem;
+    border-bottom: 0;
+  }
+}
+
+.surface-card {
+  background-color: var(--bg-surface);
+  border-radius: 1.5rem;
+}
+
+/* Adaptive inner control: light-gray on mobile white canvas, crisp white inside desktop light-gray containers */
+.surface-control {
+  background-color: var(--bg-surface);
+}
+
+@media (min-width: 640px) {
+  .surface-control {
+    background-color: var(--bg-inner);
+  }
+}
+
+/* Clean flat shimmering CTA (zero shadow, zero 3D depth border) */
+.cta-shimmer {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    opacity 180ms ease;
+}
+
+.cta-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 44%;
+  background: linear-gradient(
+    110deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.24) 50%,
+    transparent 100%
+  );
+  transform: translateX(-180%) skewX(-18deg);
+  pointer-events: none;
+}
+
+.cta-shimmer:not(:disabled)::after {
+  animation: flat-cta-sheen 4.6s ease-in-out infinite;
+}
+
+@keyframes flat-cta-sheen {
+  0%, 70% {
+    transform: translateX(-180%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(350%) skewX(-18deg);
+  }
+}
+
+/* Organic Ambient Light Motion */
+@keyframes ambient-drift-1 {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(3%, 4%, 0) scale(1.06);
+  }
+}
+
+@keyframes ambient-drift-2 {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-4%, -3%, 0) scale(1.08);
+  }
+}
+
+@keyframes ambient-drift-3 {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(2%, -4%, 0) scale(0.96);
+  }
+}
+
+.animate-ambient-1 {
+  animation: ambient-drift-1 16s ease-in-out infinite;
+}
+
+.animate-ambient-2 {
+  animation: ambient-drift-2 20s ease-in-out infinite;
+}
+
+.animate-ambient-3 {
+  animation: ambient-drift-3 18s ease-in-out infinite;
 }
 
 /* Custom sleek scrollbars */
@@ -95,12 +211,12 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(113, 113, 122, 0.25);
+  background: rgba(113, 113, 122, 0.22);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(113, 113, 122, 0.45);
+  background: rgba(113, 113, 122, 0.4);
 }
 
 /* Markdown & KaTeX prose styling */
@@ -235,100 +351,6 @@
 /* Safe area bottom padding for mobile */
 .pb-safe {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
-}
-
-/* Tactile Arcade Studio surfaces & controls */
-.tactile-card {
-  border-radius: 1.5rem;
-  border: 1px solid rgba(228, 228, 231, 0.92);
-  background-color: rgba(255, 255, 255, 0.96);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 1px 2px rgba(9, 9, 11, 0.03),
-    0 10px 30px -10px rgba(9, 9, 11, 0.055);
-}
-
-.dark .tactile-card {
-  border-color: rgba(39, 39, 42, 0.95);
-  background-color: rgba(24, 24, 27, 0.84);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.055),
-    0 12px 32px -12px rgba(0, 0, 0, 0.55);
-}
-
-.tactile-key {
-  border-bottom-width: 3px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
-  transition:
-    transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 150ms ease,
-    background-color 150ms ease,
-    box-shadow 150ms ease,
-    color 150ms ease;
-}
-
-.dark .tactile-key {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
-}
-
-.tactile-key:active:not(:disabled) {
-  transform: translateY(1.5px);
-}
-
-.tactile-cta {
-  position: relative;
-  overflow: hidden;
-  border-bottom-width: 3px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 10px 26px -8px rgba(79, 70, 229, 0.48);
-  transition:
-    transform 130ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 180ms ease,
-    filter 180ms ease,
-    opacity 180ms ease;
-}
-
-.tactile-cta:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    0 14px 30px -8px rgba(79, 70, 229, 0.56);
-}
-
-.tactile-cta:active:not(:disabled) {
-  transform: translateY(1.5px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.2),
-    0 4px 12px -4px rgba(79, 70, 229, 0.38);
-}
-
-.tactile-cta::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  width: 45%;
-  background: linear-gradient(
-    110deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.22) 50%,
-    transparent 100%
-  );
-  transform: translateX(-160%) skewX(-18deg);
-  pointer-events: none;
-}
-
-.tactile-cta:not(:disabled)::after {
-  animation: cta-sheen 4.8s ease-in-out infinite;
-}
-
-@keyframes cta-sheen {
-  0%, 72% {
-    transform: translateX(-160%) skewX(-18deg);
-  }
-  100% {
-    transform: translateX(340%) skewX(-18deg);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

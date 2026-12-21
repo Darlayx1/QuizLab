@@ -82,9 +82,41 @@ export const QUIZ_TYPES: readonly QuizTypeMeta[] = [
 
 export const QUESTION_COUNT_PRESETS = [5, 10, 15, 20] as const;
 
-export const DURATION_PRESETS = [5, 10, 15, 20, 30, 45, 60] as const;
+export const MIN_TOTAL_DURATION_MINUTES = 1;
+export const MAX_TOTAL_DURATION_MINUTES = 600;
+export const MIN_PER_QUESTION_SECONDS = 5;
+export const MAX_PER_QUESTION_SECONDS = 1800;
 
-export const PER_QUESTION_SECOND_PRESETS = [15, 30, 45, 60, 90, 120] as const;
+/**
+ * Smart default duration in seconds per question based on quiz type:
+ * - Pilihan Ganda: 60 detik
+ * - Benar/Salah: 30 detik
+ * - Isian Singkat: 90 detik
+ * - Mengurutkan: 90 detik
+ * - Menjodohkan: 120 detik
+ * - Esai: 600 detik (10 menit)
+ */
+export const SMART_PER_QUESTION_SECONDS: Record<QuizType, number> = {
+  multiple_choice: 60,
+  true_false: 30,
+  short_answer: 90,
+  ordering: 90,
+  matching: 120,
+  essay: 600,
+};
+
+export function getSmartPerQuestionSeconds(type: QuizType): number {
+  return SMART_PER_QUESTION_SECONDS[type];
+}
+
+export function getSmartTotalDurationMinutes(type: QuizType, questionCount: number): number {
+  const safeCount = Math.max(1, Math.min(50, Math.round(questionCount)));
+  const totalSec = SMART_PER_QUESTION_SECONDS[type] * safeCount;
+  return Math.min(
+    MAX_TOTAL_DURATION_MINUTES,
+    Math.max(MIN_TOTAL_DURATION_MINUTES, Math.ceil(totalSec / 60))
+  );
+}
 
 export const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E'] as const;
 
@@ -124,6 +156,91 @@ export const WRITING_STYLE_SUGGESTIONS = [
   'Teknis profesional',
 ] as const;
 
+export type WritingStyleCategory =
+  | 'Akademik'
+  | 'Analitis'
+  | 'Profesional'
+  | 'Komunikatif'
+  | 'Kreatif';
+
+export interface WritingStylePresetItem {
+  phrase: string;
+  category: WritingStyleCategory;
+}
+
+export const WRITING_STYLE_CATEGORIES: readonly WritingStyleCategory[] = [
+  'Akademik',
+  'Analitis',
+  'Profesional',
+  'Komunikatif',
+  'Kreatif',
+] as const;
+
+/**
+ * Curated 50 single-phrase writing style presets (10 per category).
+ */
+export const WRITING_STYLE_PRESETS: readonly WritingStylePresetItem[] = [
+  // Akademik (10)
+  { phrase: 'Formal akademis', category: 'Akademik' },
+  { phrase: 'Studi kasus UTBK / HOTS', category: 'Akademik' },
+  { phrase: 'Ilmiah berbasis riset', category: 'Akademik' },
+  { phrase: 'Olimpiade sains kompetitif', category: 'Akademik' },
+  { phrase: 'Gaya buku teks universitas', category: 'Akademik' },
+  { phrase: 'Gaya ujian CPNS & kedinasan', category: 'Akademik' },
+  { phrase: 'Gaya sertifikasi internasional', category: 'Akademik' },
+  { phrase: 'Presisi matematis ketat', category: 'Akademik' },
+  { phrase: 'Historis & kronologis', category: 'Akademik' },
+  { phrase: 'Sintesis multidisiplin', category: 'Akademik' },
+
+  // Analitis (10)
+  { phrase: 'Sokratik & analitis', category: 'Analitis' },
+  { phrase: 'Kritis & argumentatif', category: 'Analitis' },
+  { phrase: 'Penalaran logika formal', category: 'Analitis' },
+  { phrase: 'Berbasis data & statistik', category: 'Analitis' },
+  { phrase: 'Debat pro dan kontra', category: 'Analitis' },
+  { phrase: 'Komparatif lintas konsep', category: 'Analitis' },
+  { phrase: 'Pemikiran tingkat pertama', category: 'Analitis' },
+  { phrase: 'Eksperimental & laboratorium', category: 'Analitis' },
+  { phrase: 'Filosofis & reflektif', category: 'Analitis' },
+  { phrase: 'Evaluasi sebab akibat', category: 'Analitis' },
+
+  // Profesional (10)
+  { phrase: 'Teknis profesional', category: 'Profesional' },
+  { phrase: 'Diagnostik klinis', category: 'Profesional' },
+  { phrase: 'Simulasi wawancara kerja', category: 'Profesional' },
+  { phrase: 'Praktis dunia kerja', category: 'Profesional' },
+  { phrase: 'Kasus hukum & regulasi', category: 'Profesional' },
+  { phrase: 'Konsultan bisnis strategis', category: 'Profesional' },
+  { phrase: 'Pemecahan masalah rekayasa', category: 'Profesional' },
+  { phrase: 'Audit kualitas & kepatuhan', category: 'Profesional' },
+  { phrase: 'Debugging & analisis kode', category: 'Profesional' },
+  { phrase: 'Analisis pasar & finansial', category: 'Profesional' },
+
+  // Komunikatif (10)
+  { phrase: 'Santai & komunikatif', category: 'Komunikatif' },
+  { phrase: 'Ringkas & to-the-point', category: 'Komunikatif' },
+  { phrase: 'Pedagogis ramah pemula', category: 'Komunikatif' },
+  { phrase: 'Mentor membimbing bertahap', category: 'Komunikatif' },
+  { phrase: 'Analogi kehidupan sehari-hari', category: 'Komunikatif' },
+  { phrase: 'Percakapan teman belajar', category: 'Komunikatif' },
+  { phrase: 'Jurnalistik investigatif', category: 'Komunikatif' },
+  { phrase: 'Kebijakan publik & sosial', category: 'Komunikatif' },
+  { phrase: 'Kuis cepat cerdas cermat', category: 'Komunikatif' },
+  { phrase: 'Evaluasi proyek nyata', category: 'Komunikatif' },
+
+  // Kreatif (10)
+  { phrase: 'Naratif bercerita', category: 'Kreatif' },
+  { phrase: 'Humor ringan & cerdas', category: 'Kreatif' },
+  { phrase: 'Gamifikasi misi petualangan', category: 'Kreatif' },
+  { phrase: 'Skenario krisis darurat', category: 'Kreatif' },
+  { phrase: 'Detektif mencari anomali', category: 'Kreatif' },
+  { phrase: 'Kreatif berbasis skenario', category: 'Kreatif' },
+  { phrase: 'Eksploratif penuh rasa ingin tahu', category: 'Kreatif' },
+  { phrase: 'Desain produk & pengalaman', category: 'Kreatif' },
+  { phrase: 'Literatur klasik elegan', category: 'Kreatif' },
+  { phrase: 'Tantangan teka-teki logika', category: 'Kreatif' },
+] as const;
+
 export const ACCEPTED_FILE_EXTENSIONS = [
   // Images
   '.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.heic', '.heif', '.svg',
@@ -141,10 +258,10 @@ export const ACCEPTED_FILE_EXTENSIONS = [
 export const DEFAULT_QUIZ_CONFIG: QuizConfig = {
   quizType: 'multiple_choice',
   questionCount: 10,
-  difficulty: null, // Default: diabaikan
+  difficulty: null, // Default: adaptif
   studyMode: 'exam', // Default: Mode Ujian
   navigationMode: 'free',
-  durationMode: 'unlimited', // Default: tidak terbatas
+  durationMode: 'unlimited', // Default: tanpa batas
   durationScope: 'total',
   durationMinutes: null,
   perQuestionSeconds: null,
@@ -176,10 +293,26 @@ export function supportsPartialStatus(type: QuizType): boolean {
 }
 
 export function formatPerQuestionSeconds(seconds: number): string {
-  if (seconds >= 60 && seconds % 60 === 0) {
-    return `${seconds / 60} mnt`;
+  const safe = Math.max(0, Math.round(seconds));
+  if (safe < 60) {
+    return `${safe} dtk`;
   }
-  return `${seconds} dtk`;
+  const mins = Math.floor(safe / 60);
+  const rem = safe % 60;
+  if (rem === 0) {
+    return `${mins} mnt`;
+  }
+  return `${mins} mnt ${rem} dtk`;
+}
+
+export function formatTotalMinutesHuman(minutes: number): string {
+  const safe = Math.max(0, Math.round(minutes));
+  if (safe < 60) {
+    return `${safe} menit`;
+  }
+  const hrs = Math.floor(safe / 60);
+  const rem = safe % 60;
+  return rem === 0 ? `${hrs} jam` : `${hrs} jam ${rem} mnt`;
 }
 
 export interface ChallengeTelemetry {
@@ -212,16 +345,18 @@ export function computeChallengeTelemetry(config: QuizConfig): ChallengeTelemetr
   if (config.studyMode === 'exam') score += 0.8;
   if (config.navigationMode === 'sequential') score += 0.7;
 
+  const smartBaseSec = getSmartPerQuestionSeconds(config.quizType);
   const isPerQ =
+    config.durationMode !== 'unlimited' &&
     config.navigationMode === 'sequential' &&
     config.durationScope === 'per_question' &&
     config.perQuestionSeconds !== null;
 
   if (isPerQ && config.perQuestionSeconds !== null) {
-    score += config.perQuestionSeconds <= 30 ? 1.0 : 0.6;
+    score += config.perQuestionSeconds <= smartBaseSec * 0.65 ? 1.1 : 0.6;
   } else if (config.durationMode !== 'unlimited' && config.durationMinutes !== null) {
     const secPerQ = (config.durationMinutes * 60) / Math.max(1, config.questionCount);
-    score += secPerQ <= 45 ? 0.9 : 0.4;
+    score += secPerQ <= smartBaseSec * 0.7 ? 0.9 : 0.4;
   }
 
   let intensityLevel: 1 | 2 | 3 | 4 | 5;
@@ -250,7 +385,7 @@ export function computeChallengeTelemetry(config: QuizConfig): ChallengeTelemetr
     intensityTone = 'rose';
   }
 
-  // Dynamic duration estimate
+  // Dynamic duration estimate aligned with smart per-question defaults
   let estimatedTimeText: string;
   if (isPerQ && config.perQuestionSeconds !== null) {
     const maxMin = Math.max(1, Math.ceil((config.perQuestionSeconds * config.questionCount) / 60));
@@ -258,15 +393,7 @@ export function computeChallengeTelemetry(config: QuizConfig): ChallengeTelemetr
   } else if (config.durationMode !== 'unlimited' && config.durationMinutes !== null) {
     estimatedTimeText = `Batas ${config.durationMinutes} mnt`;
   } else {
-    const baseSecPerQ =
-      config.quizType === 'essay'
-        ? 150
-        : config.quizType === 'short_answer' || config.quizType === 'matching' || config.quizType === 'ordering'
-          ? 75
-          : config.quizType === 'true_false'
-            ? 30
-            : 50;
-    const estMin = Math.max(1, Math.round((baseSecPerQ * config.questionCount) / 60));
+    const estMin = getSmartTotalDurationMinutes(config.quizType, config.questionCount);
     estimatedTimeText = `Est. ~${estMin} mnt`;
   }
 

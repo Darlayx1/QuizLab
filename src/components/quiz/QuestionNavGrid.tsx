@@ -1,4 +1,6 @@
+import { motion } from 'framer-motion';
 import { Check, Flag, Lock } from 'lucide-react';
+import { SPRING_SNAPPY } from '../../constants/motion';
 import type { NavigationMode, QuizQuestion, UserAnswerMap } from '../../types/quiz';
 
 interface QuestionNavGridProps {
@@ -37,35 +39,37 @@ export function QuestionNavGrid({
           const isSequentialPassed = navigationMode === 'sequential' && idx < currentIndex;
 
           let cellStyle =
-            'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400 dark:hover:border-zinc-700';
+            'bg-white text-zinc-600 hover:bg-zinc-200/70 hover:text-zinc-950 dark:bg-zinc-950/75 dark:text-zinc-400 dark:hover:bg-zinc-800';
 
           if (isCurrent) {
             cellStyle =
-              'border-indigo-600 bg-indigo-600 text-white shadow-sm ring-4 ring-indigo-500/15 dark:border-indigo-500 dark:bg-indigo-500';
+              'bg-indigo-600 text-white ring-2 ring-indigo-500/25 dark:bg-indigo-500';
           } else if (isSequentialPassed) {
             cellStyle = answered
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
-              : 'border-zinc-200/80 bg-zinc-100 text-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-500';
+              ? 'bg-emerald-100/90 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
+              : 'bg-zinc-200/75 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500';
           } else if (isSequentialLocked) {
             cellStyle =
-              'border-zinc-200/60 bg-zinc-50 text-zinc-400 dark:border-zinc-800/70 dark:bg-zinc-900/50 dark:text-zinc-600';
+              'bg-white/60 text-zinc-400 dark:bg-zinc-950/40 dark:text-zinc-600';
           } else if (flagged) {
             cellStyle =
-              'border-amber-300 bg-amber-50 text-amber-800 hover:border-amber-400 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300';
+              'bg-amber-100/90 text-amber-900 hover:bg-amber-200/75 dark:bg-amber-500/20 dark:text-amber-300';
           } else if (answered) {
             cellStyle =
-              'border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-800 dark:border-zinc-200 dark:bg-zinc-100 dark:text-zinc-950';
+              'bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950';
           }
 
           return (
-            <button
+            <motion.button
               key={q.id}
+              whileTap={isSequentialLocked ? undefined : { scale: 0.92 }}
+              transition={SPRING_SNAPPY}
               type="button"
               disabled={isSequentialLocked}
               onClick={() => onSelectIndex(idx)}
               aria-label={`Soal ${idx + 1}${isCurrent ? ' (sedang dikerjakan)' : answered ? ' (terjawab)' : ''}`}
               aria-current={isCurrent ? 'step' : undefined}
-              className={`relative flex h-10 items-center justify-center rounded-xl border font-mono text-xs font-semibold transition-all active:scale-95 disabled:cursor-not-allowed ${cellStyle}`}
+              className={`relative flex h-10 items-center justify-center rounded-xl font-mono text-xs font-semibold transition-colors disabled:cursor-not-allowed ${cellStyle}`}
             >
               {isSequentialLocked && !isSequentialPassed ? (
                 <span className="flex items-center gap-0.5 opacity-65">
@@ -84,7 +88,7 @@ export function QuestionNavGrid({
               {isSequentialLocked && !isSequentialPassed && (
                 <Lock className="absolute right-1 top-1 h-2.5 w-2.5 opacity-55" />
               )}
-            </button>
+            </motion.button>
           );
         })}
       </div>

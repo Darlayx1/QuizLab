@@ -17,6 +17,8 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { MODAL_OVERLAY_VARIANTS, MODAL_WINDOW_VARIANTS } from '../../constants/motion';
 import {
   MAX_EXTRACTED_CHARS,
   formatFileSize,
@@ -36,49 +38,49 @@ export function getAttachmentCategoryVisual(category: MaterialCategory) {
       return {
         icon: ImageIcon,
         iconBg: 'bg-sky-100/90 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300',
-        pill: 'bg-sky-50 text-sky-700 ring-sky-200/80 dark:bg-sky-500/15 dark:text-sky-300 dark:ring-sky-500/30',
+        pill: 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
       };
     case 'video':
       return {
         icon: Film,
         iconBg: 'bg-rose-100/90 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300',
-        pill: 'bg-rose-50 text-rose-700 ring-rose-200/80 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-500/30',
+        pill: 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
       };
     case 'audio':
       return {
         icon: Music,
         iconBg: 'bg-violet-100/90 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300',
-        pill: 'bg-violet-50 text-violet-700 ring-violet-200/80 dark:bg-violet-500/15 dark:text-violet-300 dark:ring-violet-500/30',
+        pill: 'bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300',
       };
     case 'pdf':
       return {
         icon: FileText,
         iconBg: 'bg-indigo-100/90 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300',
-        pill: 'bg-indigo-50 text-indigo-700 ring-indigo-200/80 dark:bg-indigo-500/15 dark:text-indigo-300 dark:ring-indigo-500/30',
+        pill: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300',
       };
     case 'presentation':
       return {
         icon: Presentation,
         iconBg: 'bg-amber-100/90 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300',
-        pill: 'bg-amber-50 text-amber-800 ring-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/30',
+        pill: 'bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
       };
     case 'spreadsheet':
       return {
         icon: FileSpreadsheet,
         iconBg: 'bg-emerald-100/90 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300',
-        pill: 'bg-emerald-50 text-emerald-700 ring-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30',
+        pill: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
       };
     case 'code':
       return {
         icon: FileCode2,
         iconBg: 'bg-teal-100/90 text-teal-700 dark:bg-teal-500/20 dark:text-teal-300',
-        pill: 'bg-teal-50 text-teal-700 ring-teal-200/80 dark:bg-teal-500/15 dark:text-teal-300 dark:ring-teal-500/30',
+        pill: 'bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300',
       };
     default:
       return {
         icon: FileText,
         iconBg: 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300',
-        pill: 'bg-zinc-100 text-zinc-700 ring-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-300 dark:ring-zinc-700',
+        pill: 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300',
       };
   }
 }
@@ -156,7 +158,7 @@ export function AttachmentViewerModal({
   const isMonospaceDoc =
     material?.category === 'code' || material?.category === 'spreadsheet';
 
-  return (
+  const modalNode = (
     <AnimatePresence>
       {material && visual && (
         <div
@@ -166,19 +168,20 @@ export function AttachmentViewerModal({
           className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
         >
           <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            variants={MODAL_OVERLAY_VARIANTS}
+            initial="initial"
+            animate="animate"
+            exit="exit"
             onClick={onClose}
-            className="fixed inset-0 bg-zinc-950/65 backdrop-blur-xs"
+            className="fixed inset-0 bg-zinc-950/50 backdrop-blur-sm"
           />
 
           <motion.div
-            initial={{ opacity: 0, y: 20, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 14, scale: 0.97 }}
-            transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-            className="relative z-10 flex max-h-[88dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl border border-zinc-200 bg-white shadow-2xl sm:rounded-3xl dark:border-zinc-800 dark:bg-zinc-900"
+            variants={MODAL_WINDOW_VARIANTS}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            className="relative z-10 flex max-h-[88dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl border border-zinc-200 bg-white sm:rounded-3xl dark:border-zinc-800 dark:bg-zinc-900"
           >
             {/* Mobile grab bar */}
             <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-zinc-300 sm:hidden dark:bg-zinc-700" />
@@ -204,7 +207,7 @@ export function AttachmentViewerModal({
                     {material.name}
                   </h2>
                   <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                    <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ring-1 ${visual.pill}`}>
+                    <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${visual.pill}`}>
                       {getCategoryLabel(material.category)}
                     </span>
                     <span className="font-mono">{formatFileSize(material.size)}</span>
@@ -224,7 +227,7 @@ export function AttachmentViewerModal({
                     href={objectUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-2.5 text-xs font-semibold text-zinc-700 transition-colors hover:border-indigo-300 hover:text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:border-indigo-500/50 dark:hover:text-indigo-300"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--bg-surface)] px-2.5 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-200/80 hover:text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-indigo-300"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                     <span className="hidden sm:inline">Buka</span>
@@ -235,7 +238,7 @@ export function AttachmentViewerModal({
                   <button
                     type="button"
                     onClick={handleCopyText}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-2.5 text-xs font-semibold text-zinc-700 transition-colors hover:border-indigo-300 hover:text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--bg-surface)] px-2.5 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-200/80 hover:text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-zinc-300 dark:hover:bg-zinc-800"
                   >
                     {copied ? (
                       <>
@@ -259,7 +262,7 @@ export function AttachmentViewerModal({
                       onClose();
                     }}
                     aria-label={`Hapus ${material.name}`}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200 text-zinc-500 transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 dark:border-zinc-800 dark:hover:border-rose-500/40 dark:hover:bg-rose-500/15 dark:hover:text-rose-400"
+                    className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--bg-surface)] text-zinc-500 transition-colors hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 dark:hover:bg-rose-500/15 dark:hover:text-rose-400"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -269,7 +272,7 @@ export function AttachmentViewerModal({
                   type="button"
                   onClick={onClose}
                   aria-label="Tutup pratinjau lampiran"
-                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--bg-surface)] text-zinc-500 transition-colors hover:bg-zinc-200/80 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -277,7 +280,7 @@ export function AttachmentViewerModal({
             </div>
 
             {/* Viewer Body */}
-            <div className="flex-1 overflow-y-auto bg-zinc-50/70 p-4 sm:p-5 dark:bg-zinc-950/70">
+            <div className="flex-1 overflow-y-auto bg-[var(--bg-surface)] p-4 sm:p-5">
               {material.status === 'processing' && (
                 <div className="flex flex-col items-center justify-center py-14 text-center">
                   <Loader2 className="h-7 w-7 animate-spin text-indigo-500" />
@@ -308,7 +311,7 @@ export function AttachmentViewerModal({
                   <img
                     src={objectUrl}
                     alt={material.name}
-                    className="max-h-[66dvh] w-auto rounded-2xl border border-zinc-200/80 object-contain shadow-sm dark:border-zinc-800"
+                    className="max-h-[66dvh] w-auto rounded-2xl object-contain"
                   />
                 </div>
               )}
@@ -319,13 +322,13 @@ export function AttachmentViewerModal({
                     controls
                     playsInline
                     src={objectUrl}
-                    className="max-h-[64dvh] w-full rounded-2xl bg-black shadow-sm"
+                    className="max-h-[64dvh] w-full rounded-2xl bg-black"
                   />
                 </div>
               )}
 
               {material.status === 'ready' && material.category === 'audio' && objectUrl && (
-                <div className="mx-auto flex max-w-lg flex-col items-center rounded-2xl border border-zinc-200/90 bg-white p-6 text-center shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="mx-auto flex max-w-lg flex-col items-center rounded-2xl bg-white p-6 text-center dark:bg-zinc-900">
                   <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-100 text-violet-600 dark:bg-violet-500/20 dark:text-violet-300">
                     <Music className="h-7 w-7" />
                   </div>
@@ -337,7 +340,7 @@ export function AttachmentViewerModal({
               )}
 
               {material.status === 'ready' && material.category === 'pdf' && objectUrl && (
-                <div className="overflow-hidden rounded-2xl border border-zinc-200/90 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="overflow-hidden rounded-2xl bg-white dark:bg-zinc-900">
                   <iframe
                     src={objectUrl}
                     title={material.name}
@@ -360,7 +363,7 @@ export function AttachmentViewerModal({
                     </div>
                   )}
 
-                  <div className="rounded-2xl border border-zinc-200/90 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+                  <div className="rounded-2xl bg-white p-4 dark:bg-zinc-950">
                     <pre
                       className={`max-h-[56dvh] overflow-auto whitespace-pre-wrap break-words text-xs leading-relaxed text-zinc-800 sm:text-[13px] dark:text-zinc-200 ${
                         isMonospaceDoc ? 'font-mono' : 'font-sans'
@@ -377,4 +380,7 @@ export function AttachmentViewerModal({
       )}
     </AnimatePresence>
   );
+
+  if (typeof document === 'undefined') return modalNode;
+  return createPortal(modalNode, document.body);
 }

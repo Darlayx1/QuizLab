@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { AI_EFFORT_LEVELS, AI_MODELS, getEffortLabel, getModelLabel } from '../../constants/models';
+import { SPRING_SNAPPY } from '../../constants/motion';
 import { testGeminiApiKey } from '../../services/geminiClient';
 import type { AIEffortLevel, AIModelId } from '../../types/quiz';
 import { SegmentedControl } from '../ui/SegmentedControl';
@@ -65,14 +66,12 @@ export function ApiSettingsCard({
   const modelRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const undoTimerRef = useRef<number | null>(null);
 
-  // Auto-expand if API key becomes empty
   useEffect(() => {
     if (!hasKey) {
       setExpanded(true);
     }
   }, [hasKey]);
 
-  // Respond to parent shortcut request (e.g., mobile "Isi API Key" button)
   useEffect(() => {
     if (focusSignal <= 0) return;
     setExpanded(true);
@@ -84,14 +83,12 @@ export function ApiSettingsCard({
     });
   }, [focusSignal]);
 
-  // Cancel any in-flight API key test and reset state whenever key or model changes
   useEffect(() => {
     abortRef.current?.abort();
     abortRef.current = null;
     setTestState({ status: 'idle' });
   }, [apiKey, model]);
 
-  // Clean up timers and abort controllers on unmount
   useEffect(() => {
     return () => {
       abortRef.current?.abort();
@@ -117,7 +114,6 @@ export function ApiSettingsCard({
     setTestState({ status: 'testing' });
     const res = await testGeminiApiKey(trimmedKey, model, controller.signal);
 
-    // Ignore stale response if aborted
     if (controller.signal.aborted) return;
 
     if (res.ok) {
@@ -166,14 +162,12 @@ export function ApiSettingsCard({
     <section
       ref={cardRef}
       aria-labelledby="ai-engine-heading"
-      className={`tactile-card relative overflow-hidden transition-colors ${
-        !hasKey
-          ? 'ring-2 ring-amber-400/50 dark:ring-amber-500/35'
-          : ''
+      className={`surface-section relative overflow-hidden transition-colors ${
+        !hasKey ? 'sm:ring-1 sm:ring-amber-400/50 dark:sm:ring-amber-500/35' : ''
       }`}
     >
-      {/* Compact Always-Visible Header / Collapsible Status Pod */}
-      <div className="flex items-center justify-between gap-2.5 p-4 sm:px-5 sm:py-4">
+      {/* Compact Header */}
+      <div className="flex items-center justify-between gap-2.5">
         <div className="flex min-w-0 items-center gap-3">
           <div
             className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl ${
@@ -185,7 +179,7 @@ export function ApiSettingsCard({
             <Cpu className="h-4.5 w-4.5" />
             <span
               aria-hidden="true"
-              className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-zinc-900 ${
+              className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white sm:ring-[var(--bg-surface)] dark:ring-zinc-900 ${
                 hasKey ? 'bg-emerald-500' : 'bg-amber-500 animate-pulse'
               }`}
             />
@@ -215,12 +209,14 @@ export function ApiSettingsCard({
           </div>
         </div>
 
-        <button
+        <motion.button
+          whileTap={{ scale: 0.96 }}
+          transition={SPRING_SNAPPY}
           type="button"
           onClick={() => setExpanded((prev) => !prev)}
           aria-expanded={expanded}
           aria-controls="ai-engine-panel"
-          className="tactile-key inline-flex min-h-[36px] shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-zinc-200 border-b-zinc-300 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:border-indigo-300 hover:text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1 dark:border-zinc-700 dark:border-b-zinc-950 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-indigo-500/50 dark:hover:text-indigo-300 dark:focus-visible:ring-offset-zinc-900"
+          className="surface-control inline-flex min-h-[36px] shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-200/75 hover:text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-zinc-200 dark:hover:bg-zinc-800 dark:hover:text-indigo-300"
         >
           <span>{expanded ? 'Ringkas' : 'Atur'}</span>
           <ChevronDown
@@ -228,10 +224,10 @@ export function ApiSettingsCard({
               expanded ? 'rotate-180' : ''
             }`}
           />
-        </button>
+        </motion.button>
       </div>
 
-      {/* Expandable Engine & Credential Controls */}
+      {/* Expandable Controls */}
       <AnimatePresence initial={false}>
         {expanded && (
           <motion.div
@@ -242,7 +238,7 @@ export function ApiSettingsCard({
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden"
           >
-            <div className="space-y-4 border-t border-zinc-100 px-4 pb-4 pt-4 sm:px-5 sm:pb-5 dark:border-zinc-800/90">
+            <div className="mt-4 space-y-4 border-t border-zinc-200/70 pt-4 dark:border-zinc-800/90">
               {/* API Key Input */}
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -270,7 +266,7 @@ export function ApiSettingsCard({
                       href="https://aistudio.google.com/apikey"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex min-h-[28px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-zinc-200/90 bg-zinc-50 px-2.5 py-1 text-[11px] font-semibold text-zinc-600 transition-colors hover:border-indigo-300 hover:text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:border-indigo-500/40 dark:hover:text-indigo-400"
+                      className="surface-control inline-flex min-h-[28px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-semibold text-zinc-600 transition-colors hover:text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-zinc-300 dark:hover:text-indigo-400"
                     >
                       <span>Buat Key</span>
                       <ExternalLink className="h-3 w-3 shrink-0" />
@@ -292,23 +288,25 @@ export function ApiSettingsCard({
                       placeholder="AIzaSy..."
                       autoComplete="off"
                       spellCheck={false}
-                      className="h-[42px] w-full rounded-xl border border-zinc-200 bg-zinc-50/75 pl-3.5 pr-11 font-mono text-xs text-zinc-950 placeholder:text-zinc-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo-500/12 sm:text-sm dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+                      className="surface-control h-[42px] w-full rounded-xl pl-3.5 pr-11 font-mono text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/35 sm:text-sm dark:text-zinc-100"
                     />
                     <button
                       type="button"
                       onClick={() => setShowKey((prev) => !prev)}
                       aria-label={showKey ? 'Sembunyikan API Key' : 'Tampilkan API Key'}
-                      className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                      className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-zinc-200/70 hover:text-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
                     >
                       {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </div>
 
-                  <button
+                  <motion.button
+                    whileTap={{ scale: 0.96 }}
+                    transition={SPRING_SNAPPY}
                     type="button"
                     disabled={!hasKey || testState.status === 'testing'}
                     onClick={handleTestKey}
-                    className="tactile-key inline-flex h-[42px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-zinc-200 border-b-zinc-300 bg-white px-3 text-xs font-semibold text-zinc-700 hover:border-indigo-300 hover:bg-indigo-50/50 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:border-b-zinc-950 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:border-indigo-500/40 dark:hover:text-indigo-300 dark:focus-visible:ring-offset-zinc-900"
+                    className="surface-control inline-flex h-[42px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 text-xs font-semibold text-zinc-700 transition-colors hover:bg-indigo-50 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-40 dark:text-zinc-200 dark:hover:bg-indigo-500/15 dark:hover:text-indigo-300"
                   >
                     {testState.status === 'testing' ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-500" />
@@ -316,15 +314,14 @@ export function ApiSettingsCard({
                       <PlugZap className="h-3.5 w-3.5 text-indigo-500" />
                     )}
                     <span>Uji Key</span>
-                  </button>
+                  </motion.button>
                 </div>
 
-                {/* Inline Undo Bar after accidental clear */}
                 {undoKeySnapshot && !hasKey && (
                   <div
                     role="status"
                     aria-live="polite"
-                    className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-600 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300"
+                    className="surface-control flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs text-zinc-600 dark:text-zinc-300"
                   >
                     <span>API Key telah dihapus.</span>
                     <button
@@ -338,7 +335,6 @@ export function ApiSettingsCard({
                   </div>
                 )}
 
-                {/* Gentle Format Hint */}
                 {hasKeyFormatHint && testState.status === 'idle' && (
                   <p className="flex items-center gap-1.5 text-[11px] text-amber-600 dark:text-amber-400">
                     <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
@@ -346,12 +342,11 @@ export function ApiSettingsCard({
                   </p>
                 )}
 
-                {/* Live API Test Result */}
                 {testState.status === 'ok' && (
                   <div
                     role="status"
                     aria-live="polite"
-                    className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50/75 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
+                    className="flex items-start gap-2 rounded-xl bg-emerald-50/85 px-3 py-2 text-xs text-emerald-800 dark:bg-emerald-500/12 dark:text-emerald-300"
                   >
                     <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
                     <span>{testState.message}</span>
@@ -361,7 +356,7 @@ export function ApiSettingsCard({
                   <div
                     role="alert"
                     aria-live="assertive"
-                    className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50/75 px-3 py-2 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
+                    className="flex items-start gap-2 rounded-xl bg-rose-50/85 px-3 py-2 text-xs text-rose-700 dark:bg-rose-500/12 dark:text-rose-300"
                   >
                     <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-500" />
                     <span>{testState.message}</span>
@@ -374,7 +369,7 @@ export function ApiSettingsCard({
                       type="checkbox"
                       checked={rememberKey}
                       onChange={(e) => onRememberKeyChange(e.target.checked)}
-                      className="h-4 w-4 rounded border-zinc-300 accent-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1"
+                      className="h-4 w-4 rounded border-zinc-300 accent-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                     />
                     <span>Simpan lokal di browser</span>
                   </label>
@@ -389,7 +384,7 @@ export function ApiSettingsCard({
               </div>
 
               {/* Model Selector */}
-              <div className="space-y-2 border-t border-zinc-100 pt-3.5 dark:border-zinc-800/90">
+              <div className="space-y-2 border-t border-zinc-200/70 pt-3.5 dark:border-zinc-800/90">
                 <h3
                   id="ai-model-heading"
                   className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
@@ -417,10 +412,10 @@ export function ApiSettingsCard({
                         tabIndex={selected ? 0 : -1}
                         onClick={() => onModelChange(item.id)}
                         onKeyDown={(e) => handleModelKeyDown(e, idx)}
-                        className={`tactile-key flex items-start justify-between gap-3 rounded-2xl border p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-zinc-900 ${
+                        className={`flex items-start justify-between gap-3 rounded-2xl p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                           selected
-                            ? 'border-indigo-500 border-b-indigo-600 bg-indigo-50/55 ring-2 ring-indigo-500/15 dark:border-indigo-400 dark:border-b-indigo-500 dark:bg-indigo-500/12'
-                            : 'border-zinc-200/90 border-b-zinc-300/80 bg-white hover:border-zinc-300 dark:border-zinc-800 dark:border-b-zinc-950 dark:bg-zinc-950/60 dark:hover:border-zinc-700'
+                            ? 'bg-indigo-50/90 ring-1 ring-indigo-500/40 dark:bg-indigo-500/15 dark:ring-indigo-400/40'
+                            : 'surface-control hover:bg-zinc-200/65 dark:hover:bg-zinc-800'
                         }`}
                       >
                         <div className="min-w-0">
@@ -446,7 +441,7 @@ export function ApiSettingsCard({
                         </div>
                         <span
                           aria-hidden="true"
-                          className={`mt-1 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full border-2 ${
+                          className={`mt-1 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
                             selected
                               ? 'border-indigo-600 bg-indigo-600 dark:border-indigo-400 dark:bg-indigo-400'
                               : 'border-zinc-300 dark:border-zinc-600'
@@ -463,7 +458,7 @@ export function ApiSettingsCard({
               </div>
 
               {/* Effort AI Selector */}
-              <div className="space-y-2 border-t border-zinc-100 pt-3.5 dark:border-zinc-800/90">
+              <div className="space-y-2 border-t border-zinc-200/70 pt-3.5 dark:border-zinc-800/90">
                 <div className="flex items-center justify-between">
                   <h3
                     id="ai-effort-heading"

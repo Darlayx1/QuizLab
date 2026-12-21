@@ -1,10 +1,12 @@
-import { AnimatePresence } from 'framer-motion';
+import { AnimatePresence, MotionConfig } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { IntakePage } from './components/intake/IntakePage';
 import { AppHeader } from './components/layout/AppHeader';
 import { QuizEvaluationLoader } from './components/loading/QuizEvaluationLoader';
 import { QuizGenerationLoader } from './components/loading/QuizGenerationLoader';
+import { AiErrorModal, type AiErrorInfo } from './components/ui/AiErrorModal';
+import { AmbientCanvas } from './components/ui/AmbientCanvas';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { DEFAULT_QUIZ_CONFIG } from './constants/presets';
 import { useLocalApiKey } from './hooks/useLocalApiKey';
@@ -60,7 +62,7 @@ const HistoryModal = lazy(() =>
 function RouteLoadingFallback() {
   return (
     <div className="flex min-h-[50dvh] items-center justify-center">
-      <div className="inline-flex items-center gap-2 rounded-2xl border border-zinc-200 bg-white px-4 py-2.5 text-xs font-medium text-zinc-600 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
+      <div className="inline-flex items-center gap-2 rounded-2xl bg-[var(--bg-surface)] px-4 py-2.5 text-xs font-medium text-zinc-600 dark:text-zinc-300">
         <Loader2 className="h-4 w-4 animate-spin text-indigo-500" />
         <span>Memuat tampilan...</span>
       </div>
@@ -122,11 +124,12 @@ export default function App() {
   const [gradingSingleQuestionId, setGradingSingleQuestionId] = useState<number | null>(null);
 
   const [result, setResult] = useState<QuizResult | null>(() => restored?.result ?? null);
-  const [error, setError] = useState<string | null>(null);
+  const [aiError, setAiError] = useState<AiErrorInfo | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyEntries, setHistoryEntries] = useState<QuizHistoryEntry[]>(() =>
     loadQuizHistory()
   );
+  const [headerTimerSlot, setHeaderTimerSlot] = useState<HTMLDivElement | null>(null);
 
   const [generationProgress, setGenerationProgress] = useState<GenerationProgress>({
     stage: 'preparing',
@@ -305,7 +308,7 @@ export default function App() {
   }, []);
 
   const handleGenerateQuiz = useCallback(async () => {
-    setError(null);
+    setAiError(null);
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -336,15 +339,19 @@ export default function App() {
       setStep('taking');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
+      if (controller.signal.aborted) {
+        return;
+      }
       const msg =
         err instanceof Error ? err.message : 'Gagal membuat kuis. Silakan coba lagi.';
-      setError(msg);
       setStep('config');
+      setAiError({ context: 'generate', message: msg });
     }
   }, [topic, materialContext, materials, config, resetTakingProgress]);
 
   const handleCancelGeneration = useCallback(() => {
     abortRef.current?.abort();
+    setAiError(null);
     setStep(result ? 'results' : 'config');
   }, [result]);
 
@@ -379,7 +386,7 @@ export default function App() {
       const ans = answers[questionId];
       if (!question || typeof ans !== 'string' || !ans.trim()) return;
 
-      setError(null);
+      setAiError(null);
       setGradingSingleQuestionId(questionId);
       try {
         const ev = await evaluateSingleOpenAnswerWithAI({
@@ -390,9 +397,12 @@ export default function App() {
         });
         setInstantEvaluations((prev) => ({ ...prev, [questionId]: ev }));
       } catch (err) {
-        setError(
-          err instanceof Error ? err.message : 'Gagal mengevaluasi soal ini dengan AI.'
-        );
+        setAiError({
+          context: 'evaluate_single',
+          questionId,
+          message:
+            err instanceof Error ? err.message : 'Gagal mengevaluasi soal ini dengan AI.',
+        });
       } finally {
         setGradingSingleQuestionId(null);
       }
@@ -403,7 +413,7 @@ export default function App() {
   const handleSubmitQuiz = useCallback(
     async (submittedElapsedSeconds: number, timedOut: boolean) => {
       if (!quiz) return;
-      setError(null);
+      setAiError(null);
       setElapsedSeconds(submittedElapsedSeconds);
 
       const needsAiEvaluation =
@@ -448,16 +458,19 @@ export default function App() {
           setStep('results');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         } catch (err) {
+          if (controller.signal.aborted) {
+            return;
+          }
           const msg =
             err instanceof Error
               ? err.message
               : 'Gagal mengevaluasi jawaban dengan AI. Silakan coba kirim ulang.';
-          setError(msg);
           if (timedOut) {
             setAwaitingEvalRetry(true);
             setPendingEvalTimedOut(true);
           }
           setStep('taking');
+          setAiError({ context: 'evaluate', message: msg });
         }
       } else {
         const graded = await gradeQuizSubmission({
@@ -478,8 +491,25 @@ export default function App() {
     [quiz, config, answers]
   );
 
+  // Stop / cancel active quiz without recording to history
+  const handleAbortQuiz = useCallback(() => {
+    abortRef.current?.abort();
+    setAiError(null);
+    setQuiz(null);
+    setResult(null);
+    resetTakingProgress();
+
+    const hasSource =
+      topic.trim().length > 0 ||
+      materialContext.trim().length > 0 ||
+      materials.length > 0;
+    setStep(hasSource ? 'config' : 'intake');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [resetTakingProgress, topic, materialContext, materials.length]);
+
   const handleCancelEvaluation = useCallback(() => {
     abortRef.current?.abort();
+    setAiError(null);
     setStep('taking');
   }, []);
 
@@ -496,7 +526,7 @@ export default function App() {
       setQuiz(prepared);
       resetTakingProgress();
       setResult(null);
-      setError(null);
+      setAiError(null);
       setStep('taking');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
@@ -534,7 +564,7 @@ export default function App() {
 
   const handleGenerateRemedialAi = useCallback(async () => {
     if (!result || !config.apiKey.trim()) return;
-    setError(null);
+    setAiError(null);
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -566,15 +596,43 @@ export default function App() {
       setStep('taking');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
+      if (controller.signal.aborted) {
+        return;
+      }
       const msg =
         err instanceof Error ? err.message : 'Gagal membuat kuis remedial AI. Silakan coba lagi.';
-      setError(msg);
       setStep('results');
+      setAiError({ context: 'remedial', message: msg });
     }
   }, [result, config, resetTakingProgress]);
 
+  const handleRetryAiError = useCallback(() => {
+    if (!aiError) return;
+    const current = aiError;
+    setAiError(null);
+    if (current.context === 'generate') {
+      void handleGenerateQuiz();
+    } else if (current.context === 'evaluate') {
+      handleRetryEvaluation();
+    } else if (current.context === 'evaluate_single' && current.questionId !== undefined) {
+      void handleEvaluateSingleWithAi(current.questionId);
+    } else if (current.context === 'remedial') {
+      void handleGenerateRemedialAi();
+    }
+  }, [
+    aiError,
+    handleGenerateQuiz,
+    handleRetryEvaluation,
+    handleEvaluateSingleWithAi,
+    handleGenerateRemedialAi,
+  ]);
+
+  const handleDismissAiError = useCallback(() => {
+    setAiError(null);
+  }, []);
+
   const handleReconfigure = useCallback(() => {
-    setError(null);
+    setAiError(null);
     if (
       result &&
       !topic.trim() &&
@@ -610,7 +668,7 @@ export default function App() {
     setQuiz(null);
     resetTakingProgress();
     setResult(null);
-    setError(null);
+    setAiError(null);
     clearActiveSession();
     setStep('intake');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -630,7 +688,7 @@ export default function App() {
   const handleOpenHistoryResult = useCallback((entry: QuizHistoryEntry) => {
     setQuiz(entry.quiz);
     setResult(entry.lastResult);
-    setError(null);
+    setAiError(null);
     setHistoryOpen(false);
     setStep('results');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -662,170 +720,171 @@ export default function App() {
     [handleDrillWrong]
   );
 
-  const canNavigateToConfig =
-    step === 'intake' &&
-    (topic.trim().length > 0 ||
-      materialContext.trim().length > 0 ||
-      materials.some((m) => m.status === 'ready')) &&
-    !materials.some((m) => m.status === 'processing');
-
   return (
-    <div className="studio-backdrop flex min-h-dvh flex-col">
-      <AppHeader
-        step={step}
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        canNavigateBackToIntake={step === 'config' || step === 'results'}
-        canNavigateToConfig={canNavigateToConfig}
-        onLogoClick={() => {
-          setError(null);
-          setStep('intake');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        onNavigateToConfig={() => {
-          setError(null);
-          setStep('config');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        historyCount={historyEntries.length}
-        onOpenHistory={() => setHistoryOpen(true)}
-      />
-
-      <main className="flex-1">
-        <ErrorBoundary onResetSession={handleNewQuiz}>
-          <Suspense fallback={<RouteLoadingFallback />}>
-            <AnimatePresence mode="wait">
-              {step === 'intake' && (
-                <IntakePage
-                  key="step-intake"
-                  topic={topic}
-                  onTopicChange={setTopic}
-                  materialContext={materialContext}
-                  onMaterialContextChange={setMaterialContext}
-                  sourceStrictness={config.sourceStrictness}
-                  onSourceStrictnessChange={(sourceStrictness) =>
-                    handleConfigChange({ sourceStrictness })
-                  }
-                  materials={materials}
-                  onAddFiles={handleAddFiles}
-                  onRemoveMaterial={handleRemoveMaterial}
-                  onClearMaterials={handleClearMaterials}
-                  onContinue={() => {
-                    setError(null);
-                    setStep('config');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                />
-              )}
-
-              {step === 'config' && (
-                <ConfigPage
-                  key="step-config"
-                  topic={topic}
-                  materialContext={materialContext}
-                  materials={materials}
-                  config={config}
-                  onConfigChange={handleConfigChange}
-                  onResetConfig={handleResetConfig}
-                  rememberKey={rememberKey}
-                  onRememberKeyChange={setRememberKey}
-                  onClearApiKey={handleClearApiKey}
-                  error={error}
-                  onDismissError={() => setError(null)}
-                  onBack={() => {
-                    setError(null);
-                    setStep('intake');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  onGenerate={handleGenerateQuiz}
-                />
-              )}
-
-              {step === 'generating' && (
-                <QuizGenerationLoader
-                  key="step-generating"
-                  progress={generationProgress}
-                  config={config}
-                  fileCount={materials.filter((m) => m.status === 'ready').length}
-                  onCancel={handleCancelGeneration}
-                />
-              )}
-
-              {step === 'taking' && quiz && (
-                <QuizTakingPage
-                  key={`step-taking-${quiz.createdAt}`}
-                  quiz={quiz}
-                  config={config}
-                  answers={answers}
-                  currentIndex={currentIndex}
-                  onCurrentIndexChange={setCurrentIndex}
-                  flaggedIds={flaggedIds}
-                  onToggleFlag={handleToggleFlag}
-                  checkedQuestionIds={checkedQuestionIds}
-                  onMarkChecked={handleMarkChecked}
-                  instantEvaluations={instantEvaluations}
-                  onEvaluateSingleWithAi={handleEvaluateSingleWithAi}
-                  gradingSingleQuestionId={gradingSingleQuestionId}
-                  initialElapsedSeconds={elapsedSeconds}
-                  onElapsedChange={setElapsedSeconds}
-                  initialQuestionElapsedSeconds={questionElapsedSeconds}
-                  onQuestionElapsedChange={setQuestionElapsedSeconds}
-                  awaitingEvalRetry={awaitingEvalRetry}
-                  onRetryEvaluation={handleRetryEvaluation}
-                  onAnswerChange={handleAnswerChange}
-                  error={error}
-                  onDismissError={() => setError(null)}
-                  onSubmitQuiz={handleSubmitQuiz}
-                />
-              )}
-
-              {step === 'evaluating' && (
-                <QuizEvaluationLoader
-                  key="step-evaluating"
-                  progress={evaluationProgress}
-                  config={config}
-                  onCancel={handleCancelEvaluation}
-                />
-              )}
-
-              {step === 'results' && result && (
-                <ResultPage
-                  key={`step-results-${result.quiz.createdAt}-${result.completedAt}`}
-                  result={result}
-                  attempts={findHistoryEntryForResult(historyEntries, result)?.attempts ?? []}
-                  canUseRemedialAi={config.apiKey.trim().length > 0}
-                  hasActiveSourceMaterials={
-                    topic.trim().length > 0 ||
-                    materialContext.trim().length > 0 ||
-                    materials.length > 0
-                  }
-                  error={error}
-                  onDismissError={() => setError(null)}
-                  onRetake={handleRetake}
-                  onDrillWrong={() => handleDrillWrong()}
-                  onGenerateRemedialAi={handleGenerateRemedialAi}
-                  onReconfigure={handleReconfigure}
-                  onNewQuiz={handleNewQuiz}
-                />
-              )}
-            </AnimatePresence>
-          </Suspense>
-        </ErrorBoundary>
-      </main>
-
-      {/* Local Quiz History & Learning Statistics Modal */}
-      <Suspense fallback={null}>
-        <HistoryModal
-          open={historyOpen}
-          entries={historyEntries}
-          onClose={() => setHistoryOpen(false)}
-          onOpenResult={handleOpenHistoryResult}
-          onRetakeEntry={handleRetakeHistoryEntry}
-          onDrillWrongEntry={handleDrillWrongHistoryEntry}
-          onDeleteEntry={(id) => setHistoryEntries(deleteQuizHistoryEntry(id))}
-          onClearAll={() => setHistoryEntries(clearAllQuizHistory())}
+    <MotionConfig reducedMotion="user">
+      <div className="relative flex min-h-dvh flex-col bg-[var(--bg-canvas)]">
+        {/* Subtle Living Ambient Visual Backdrop */}
+        <AmbientCanvas
+          step={step}
+          quizType={config.quizType}
+          difficulty={config.difficulty}
+          studyMode={config.studyMode}
         />
-      </Suspense>
-    </div>
+
+        <AppHeader
+          step={step}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          canNavigateBackToIntake={step === 'config' || step === 'results'}
+          onLogoClick={() => {
+            setAiError(null);
+            setStep('intake');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          historyCount={historyEntries.length}
+          onOpenHistory={() => setHistoryOpen(true)}
+          timerSlotRef={setHeaderTimerSlot}
+        />
+
+        <main className="flex-1">
+          <ErrorBoundary onResetSession={handleNewQuiz}>
+            <Suspense fallback={<RouteLoadingFallback />}>
+              <AnimatePresence mode="wait">
+                {step === 'intake' && (
+                  <IntakePage
+                    key="step-intake"
+                    topic={topic}
+                    onTopicChange={setTopic}
+                    materialContext={materialContext}
+                    onMaterialContextChange={setMaterialContext}
+                    sourceStrictness={config.sourceStrictness}
+                    onSourceStrictnessChange={(sourceStrictness) =>
+                      handleConfigChange({ sourceStrictness })
+                    }
+                    materials={materials}
+                    onAddFiles={handleAddFiles}
+                    onRemoveMaterial={handleRemoveMaterial}
+                    onClearMaterials={handleClearMaterials}
+                    onContinue={() => {
+                      setAiError(null);
+                      setStep('config');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                  />
+                )}
+
+                {step === 'config' && (
+                  <ConfigPage
+                    key="step-config"
+                    topic={topic}
+                    materialContext={materialContext}
+                    materials={materials}
+                    config={config}
+                    onConfigChange={handleConfigChange}
+                    onResetConfig={handleResetConfig}
+                    rememberKey={rememberKey}
+                    onRememberKeyChange={setRememberKey}
+                    onClearApiKey={handleClearApiKey}
+                    onBack={() => {
+                      setAiError(null);
+                      setStep('intake');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    onGenerate={handleGenerateQuiz}
+                  />
+                )}
+
+                {step === 'generating' && (
+                  <QuizGenerationLoader
+                    key="step-generating"
+                    progress={generationProgress}
+                    config={config}
+                    fileCount={materials.filter((m) => m.status === 'ready').length}
+                    onCancel={handleCancelGeneration}
+                  />
+                )}
+
+                {step === 'taking' && quiz && (
+                  <QuizTakingPage
+                    key={`step-taking-${quiz.createdAt}`}
+                    quiz={quiz}
+                    config={config}
+                    answers={answers}
+                    currentIndex={currentIndex}
+                    onCurrentIndexChange={setCurrentIndex}
+                    flaggedIds={flaggedIds}
+                    onToggleFlag={handleToggleFlag}
+                    checkedQuestionIds={checkedQuestionIds}
+                    onMarkChecked={handleMarkChecked}
+                    instantEvaluations={instantEvaluations}
+                    onEvaluateSingleWithAi={handleEvaluateSingleWithAi}
+                    gradingSingleQuestionId={gradingSingleQuestionId}
+                    initialElapsedSeconds={elapsedSeconds}
+                    onElapsedChange={setElapsedSeconds}
+                    initialQuestionElapsedSeconds={questionElapsedSeconds}
+                    onQuestionElapsedChange={setQuestionElapsedSeconds}
+                    awaitingEvalRetry={awaitingEvalRetry}
+                    onRetryEvaluation={handleRetryEvaluation}
+                    onAnswerChange={handleAnswerChange}
+                    onSubmitQuiz={handleSubmitQuiz}
+                    onAbortQuiz={handleAbortQuiz}
+                    headerTimerSlot={headerTimerSlot}
+                  />
+                )}
+
+                {step === 'evaluating' && (
+                  <QuizEvaluationLoader
+                    key="step-evaluating"
+                    progress={evaluationProgress}
+                    config={config}
+                    onCancel={handleCancelEvaluation}
+                  />
+                )}
+
+                {step === 'results' && result && (
+                  <ResultPage
+                    key={`step-results-${result.quiz.createdAt}-${result.completedAt}`}
+                    result={result}
+                    attempts={findHistoryEntryForResult(historyEntries, result)?.attempts ?? []}
+                    canUseRemedialAi={config.apiKey.trim().length > 0}
+                    hasActiveSourceMaterials={
+                      topic.trim().length > 0 ||
+                      materialContext.trim().length > 0 ||
+                      materials.length > 0
+                    }
+                    onRetake={handleRetake}
+                    onDrillWrong={() => handleDrillWrong()}
+                    onGenerateRemedialAi={handleGenerateRemedialAi}
+                    onReconfigure={handleReconfigure}
+                    onNewQuiz={handleNewQuiz}
+                  />
+                )}
+              </AnimatePresence>
+            </Suspense>
+          </ErrorBoundary>
+        </main>
+
+        {/* Windowed AI Error Feedback Modal (Coba Lagi & Kembali) */}
+        <AiErrorModal
+          error={aiError}
+          onRetry={handleRetryAiError}
+          onBack={handleDismissAiError}
+        />
+
+        {/* Local Quiz History Modal */}
+        <Suspense fallback={null}>
+          <HistoryModal
+            open={historyOpen}
+            entries={historyEntries}
+            onClose={() => setHistoryOpen(false)}
+            onOpenResult={handleOpenHistoryResult}
+            onRetakeEntry={handleRetakeHistoryEntry}
+            onDrillWrongEntry={handleDrillWrongHistoryEntry}
+            onDeleteEntry={(id) => setHistoryEntries(deleteQuizHistoryEntry(id))}
+            onClearAll={() => setHistoryEntries(clearAllQuizHistory())}
+          />
+        </Suspense>
+      </div>
+    </MotionConfig>
   );
 }

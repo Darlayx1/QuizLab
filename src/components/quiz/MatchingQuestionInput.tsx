@@ -1,5 +1,7 @@
+import { motion } from 'framer-motion';
 import { Link2, RotateCcw, Unlink } from 'lucide-react';
 import { useState } from 'react';
+import { SPRING_SNAPPY } from '../../constants/motion';
 import { getQuizUiText } from '../../constants/quizLabels';
 import type { MatchingAnswerMap, MatchingPair, QuizLanguage } from '../../types/quiz';
 import { MarkdownContent } from '../ui/MarkdownContent';
@@ -14,19 +16,19 @@ interface MatchingQuestionInputProps {
 }
 
 const PAIR_BADGE_COLORS = [
-  'bg-indigo-600 text-white border-indigo-600',
-  'bg-emerald-600 text-white border-emerald-600',
-  'bg-amber-500 text-white border-amber-500',
-  'bg-rose-600 text-white border-rose-600',
-  'bg-sky-600 text-white border-sky-600',
+  'bg-indigo-600 text-white',
+  'bg-emerald-600 text-white',
+  'bg-amber-500 text-white',
+  'bg-rose-600 text-white',
+  'bg-sky-600 text-white',
 ] as const;
 
-const PAIR_BORDER_COLORS = [
-  'border-indigo-400/80 bg-indigo-50/40 dark:border-indigo-500/45 dark:bg-indigo-500/10',
-  'border-emerald-400/80 bg-emerald-50/40 dark:border-emerald-500/45 dark:bg-emerald-500/10',
-  'border-amber-400/80 bg-amber-50/40 dark:border-amber-500/45 dark:bg-amber-500/10',
-  'border-rose-400/80 bg-rose-50/40 dark:border-rose-500/45 dark:bg-rose-500/10',
-  'border-sky-400/80 bg-sky-50/40 dark:border-sky-500/45 dark:bg-sky-500/10',
+const PAIR_SURFACE_COLORS = [
+  'bg-indigo-50/90 ring-1 ring-indigo-400/50 dark:bg-indigo-500/15 dark:ring-indigo-500/45',
+  'bg-emerald-50/90 ring-1 ring-emerald-400/50 dark:bg-emerald-500/15 dark:ring-emerald-500/45',
+  'bg-amber-50/90 ring-1 ring-amber-400/50 dark:bg-amber-500/15 dark:ring-amber-500/45',
+  'bg-rose-50/90 ring-1 ring-rose-400/50 dark:bg-rose-500/15 dark:ring-rose-500/45',
+  'bg-sky-50/90 ring-1 ring-sky-400/50 dark:bg-sky-500/15 dark:ring-sky-500/45',
 ] as const;
 
 export function MatchingQuestionInput({
@@ -46,7 +48,6 @@ export function MatchingQuestionInput({
 
   const pairedCount = Object.keys(currentMap).length;
 
-  // Find which leftIndex is paired with a given rightIndex
   const findLeftForRight = (rightIdx: number): number | null => {
     for (const [k, v] of Object.entries(currentMap)) {
       if (v === rightIdx) return Number(k);
@@ -62,7 +63,6 @@ export function MatchingQuestionInput({
   const handleRightClick = (rightIdx: number) => {
     if (disabled) return;
     if (selectedLeft === null) {
-      // If clicking an already paired right item while nothing is selected, select its left partner
       const existingLeft = findLeftForRight(rightIdx);
       if (existingLeft !== null) {
         setSelectedLeft(existingLeft);
@@ -71,7 +71,6 @@ export function MatchingQuestionInput({
     }
 
     const next: MatchingAnswerMap = { ...currentMap };
-    // Ensure 1-to-1: remove any previous left item pointing to this rightIdx
     for (const key of Object.keys(next)) {
       if (next[Number(key)] === rightIdx) {
         delete next[Number(key)];
@@ -80,7 +79,6 @@ export function MatchingQuestionInput({
     next[selectedLeft] = rightIdx;
     onChange(next);
 
-    // Auto-select next unpaired left item for super smooth flow
     const nextUnpaired = pairs.findIndex((_, idx) => next[idx] === undefined);
     setSelectedLeft(nextUnpaired >= 0 ? nextUnpaired : null);
   };
@@ -112,7 +110,7 @@ export function MatchingQuestionInput({
             <button
               type="button"
               onClick={handleResetAll}
-              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2 py-1 text-[11px] font-medium text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-800 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800"
+              className="surface-control inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-zinc-500 transition-colors hover:bg-zinc-200/75 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800"
             >
               <RotateCcw className="h-3 w-3" />
               {ui.matchingClearAll}
@@ -122,7 +120,7 @@ export function MatchingQuestionInput({
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {/* Left Column (Premises) */}
+        {/* Left Column */}
         <div className="space-y-2">
           <span className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
             {ui.matchingLeftTitle}
@@ -132,17 +130,19 @@ export function MatchingQuestionInput({
             const isPaired = pairedRight !== undefined;
             const isSelected = selectedLeft === leftIdx;
             const badgeColor = PAIR_BADGE_COLORS[leftIdx % PAIR_BADGE_COLORS.length];
-            const borderColor = PAIR_BORDER_COLORS[leftIdx % PAIR_BORDER_COLORS.length];
+            const surfaceColor = PAIR_SURFACE_COLORS[leftIdx % PAIR_SURFACE_COLORS.length];
 
             return (
-              <div
+              <motion.div
                 key={`left-${leftIdx}`}
-                className={`flex items-start gap-2.5 rounded-2xl border p-3 transition-all ${
+                whileTap={disabled ? undefined : { scale: 0.99 }}
+                transition={SPRING_SNAPPY}
+                className={`flex items-start gap-2.5 rounded-2xl p-3 transition-colors ${
                   isSelected
-                    ? 'border-indigo-500 bg-indigo-50/70 ring-2 ring-indigo-500/20 dark:border-indigo-400 dark:bg-indigo-500/15'
+                    ? 'bg-indigo-50 ring-2 ring-indigo-500/45 dark:bg-indigo-500/15'
                     : isPaired
-                      ? borderColor
-                      : 'border-zinc-200/90 bg-zinc-50/40 hover:border-zinc-300 hover:bg-white dark:border-zinc-800 dark:bg-zinc-950/40 dark:hover:border-zinc-700'
+                      ? surfaceColor
+                      : 'surface-control hover:bg-zinc-200/65 dark:hover:bg-zinc-800/80'
                 }`}
               >
                 <button
@@ -152,10 +152,10 @@ export function MatchingQuestionInput({
                   className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
                 >
                   <span
-                    className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border font-mono text-[11px] font-bold ${
+                    className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg font-mono text-[11px] font-bold ${
                       isPaired || isSelected
                         ? badgeColor
-                        : 'border-zinc-200 bg-white text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300'
+                        : 'bg-[var(--bg-surface)] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
                     }`}
                   >
                     {leftIdx + 1}
@@ -175,12 +175,12 @@ export function MatchingQuestionInput({
                     <Unlink className="h-3.5 w-3.5" />
                   </button>
                 )}
-              </div>
+              </motion.div>
             );
           })}
         </div>
 
-        {/* Right Column (Shuffled Targets) */}
+        {/* Right Column */}
         <div className="space-y-2">
           <span className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
             {ui.matchingRightTitle}
@@ -194,30 +194,32 @@ export function MatchingQuestionInput({
               pairedLeft !== null
                 ? PAIR_BADGE_COLORS[pairedLeft % PAIR_BADGE_COLORS.length]
                 : '';
-            const borderColor =
+            const surfaceColor =
               pairedLeft !== null
-                ? PAIR_BORDER_COLORS[pairedLeft % PAIR_BORDER_COLORS.length]
+                ? PAIR_SURFACE_COLORS[pairedLeft % PAIR_SURFACE_COLORS.length]
                 : '';
 
             return (
-              <button
+              <motion.button
                 key={`right-${rightIdx}`}
+                whileTap={disabled ? undefined : { scale: 0.99 }}
+                transition={SPRING_SNAPPY}
                 type="button"
                 disabled={disabled}
                 onClick={() => handleRightClick(rightIdx)}
-                className={`flex w-full items-start gap-2.5 rounded-2xl border p-3 text-left transition-all active:scale-[0.99] ${
+                className={`flex w-full items-start gap-2.5 rounded-2xl p-3 text-left transition-colors ${
                   isPaired
-                    ? borderColor
+                    ? surfaceColor
                     : selectedLeft !== null
-                      ? 'border-indigo-300/80 bg-white hover:border-indigo-500 hover:bg-indigo-50/40 dark:border-indigo-500/35 dark:bg-zinc-900 dark:hover:border-indigo-400'
-                      : 'border-zinc-200/90 bg-zinc-50/40 hover:border-zinc-300 hover:bg-white dark:border-zinc-800 dark:bg-zinc-950/40 dark:hover:border-zinc-700'
+                      ? 'surface-control ring-1 ring-indigo-300 hover:bg-indigo-50/70 dark:ring-indigo-500/40 dark:hover:bg-indigo-500/15'
+                      : 'surface-control hover:bg-zinc-200/65 dark:hover:bg-zinc-800/80'
                 }`}
               >
                 <span
-                  className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border font-mono text-[11px] font-bold ${
+                  className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg font-mono text-[11px] font-bold ${
                     isPaired
                       ? badgeColor
-                      : 'border-zinc-200 bg-white text-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-500'
+                      : 'bg-[var(--bg-surface)] text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500'
                   }`}
                 >
                   {isPaired ? pairedLeft + 1 : String.fromCharCode(65 + visualIdx)}
@@ -226,7 +228,7 @@ export function MatchingQuestionInput({
                   <MarkdownContent content={pair.right} />
                 </div>
                 {isPaired && <Link2 className="mt-1 h-3.5 w-3.5 shrink-0 text-zinc-400" />}
-              </button>
+              </motion.button>
             );
           })}
         </div>

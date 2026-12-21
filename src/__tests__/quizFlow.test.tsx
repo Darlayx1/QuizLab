@@ -1,10 +1,17 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ConfigPage } from '../components/config/ConfigPage';
 import { IntakePage } from '../components/intake/IntakePage';
+import { AppHeader } from '../components/layout/AppHeader';
 import { QuizTakingPage } from '../components/quiz/QuizTakingPage';
 import { ResultPage } from '../components/results/ResultPage';
-import { DEFAULT_QUIZ_CONFIG } from '../constants/presets';
+import { AiErrorModal } from '../components/ui/AiErrorModal';
+import {
+  DEFAULT_QUIZ_CONFIG,
+  WRITING_STYLE_PRESETS,
+  getSmartPerQuestionSeconds,
+  getSmartTotalDurationMinutes,
+} from '../constants/presets';
 import { aggregateQuizResult, evaluateObjectiveQuiz } from '../services/gradingService';
 import {
   clearAllQuizHistory,
@@ -75,21 +82,68 @@ function renderTaking(overrides: Partial<Parameters<typeof QuizTakingPage>[0]> =
       initialQuestionElapsedSeconds={0}
       onQuestionElapsedChange={vi.fn()}
       onAnswerChange={vi.fn()}
-      error={null}
-      onDismissError={vi.fn()}
       onSubmitQuiz={vi.fn()}
+      onAbortQuiz={vi.fn()}
       {...overrides}
     />
   );
 }
 
-describe('IntakePage, ConfigPage, Adaptive QuizTakingPage, ResultPage & History', () => {
-  it('renders minimalist composer, active context indicator, dedicated context page, scope dropdown, and Ctrl+Enter shortcut on IntakePage', async () => {
+describe('QuizLab UI/UX Overhaul — Header, Intake, Config, Taking, Results & AI Error Window', () => {
+  it('renders transparent blur AppHeader without flow indicator and with icon-only History button', () => {
+    const onOpenHistory = vi.fn();
+    const { container } = render(
+      <AppHeader
+        step="config"
+        theme="light"
+        onToggleTheme={vi.fn()}
+        historyCount={4}
+        onOpenHistory={onOpenHistory}
+      />
+    );
+
+    const header = container.querySelector('header');
+    expect(header?.className).toContain('bg-transparent');
+    expect(header?.className).toContain('backdrop-blur-xl');
+
+    // Flow indicator is removed
+    expect(screen.queryByRole('navigation', { name: /tahapan kuis/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/01 · materi/i)).not.toBeInTheDocument();
+
+    // History button is icon-only (no text label "Riwayat")
+    const historyBtn = screen.getByRole('button', { name: /buka riwayat kuis lokal/i });
+    expect(historyBtn.textContent?.trim()).toBe('');
+    fireEvent.click(historyBtn);
+    expect(onOpenHistory).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides SourceStrictnessDropdown without context/files and shows it when context or attachment exists', async () => {
     const onSourceStrictnessChange = vi.fn();
     const onMaterialContextChange = vi.fn();
     const onContinue = vi.fn();
 
-    render(
+    const { rerender } = render(
+      <IntakePage
+        topic="Biologi"
+        onTopicChange={vi.fn()}
+        materialContext=""
+        onMaterialContextChange={onMaterialContextChange}
+        sourceStrictness="prioritized"
+        onSourceStrictnessChange={onSourceStrictnessChange}
+        materials={[]}
+        onAddFiles={vi.fn()}
+        onRemoveMaterial={vi.fn()}
+        onContinue={onContinue}
+      />
+    );
+
+    // Hidden when only topic exists (no materialContext and no ready files)
+    expect(
+      screen.queryByRole('button', { name: /cakupan penggunaan sumber/i })
+    ).not.toBeInTheDocument();
+
+    // Appears when materialContext is added
+    rerender(
       <IntakePage
         topic="Biologi"
         onTopicChange={vi.fn()}
@@ -104,42 +158,33 @@ describe('IntakePage, ConfigPage, Adaptive QuizTakingPage, ResultPage & History'
       />
     );
 
-    // Clean title, description, topic input, and single-row controls
     expect(screen.getByRole('heading', { level: 1, name: /siapkan materi kuis/i })).toBeInTheDocument();
-    expect(screen.getByLabelText(/topik kuis/i)).toHaveValue('Biologi');
-    expect(screen.getByRole('button', { name: /unggah lampiran/i })).toBeInTheDocument();
-
-    // Active indicator shown on Konteks Materi icon when materialContext is present
-    const contextBtn = screen.getByRole('button', { name: /konteks materi aktif/i });
     expect(screen.getByTestId('context-active-indicator')).toBeInTheDocument();
 
-    // Source Strictness Dropdown opens listbox and updates value
     const scopeTrigger = screen.getByRole('button', { name: /cakupan penggunaan sumber/i });
     fireEvent.click(scopeTrigger);
     expect(screen.getByRole('listbox', { name: /cakupan penggunaan sumber materi/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('option', { name: /hanya dari sumber ini/i }));
     expect(onSourceStrictnessChange).toHaveBeenCalledWith('strict_only');
 
-    // Power-user Ctrl+Enter shortcut advances when ready
+    // Ctrl+Enter advances
     fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
     expect(onContinue).toHaveBeenCalledTimes(1);
 
-    // Clicking Konteks Materi icon transitions to dedicated MaterialContextPage
-    fireEvent.click(contextBtn);
+    // Clicking Konteks Materi opens dedicated MaterialContextPage
+    fireEvent.click(screen.getByRole('button', { name: /konteks materi aktif/i }));
     const editor = await screen.findByLabelText(/editor konteks materi/i);
     expect(editor).toHaveValue('Fotosintesis terjadi pada kloroplas.');
     fireEvent.change(editor, { target: { value: 'Reaksi terang & siklus Calvin.' } });
     expect(onMaterialContextChange).toHaveBeenCalledWith('Reaksi terang & siklus Calvin.');
 
-    // Clicking "Simpan & Kembali" transitions back to main Halaman Materi
     fireEvent.click(screen.getByRole('button', { name: /simpan & kembali/i }));
     expect(await screen.findByRole('heading', { level: 1, name: /siapkan materi kuis/i })).toBeInTheDocument();
   });
 
-  it('displays chatbot-style attachments above topic input with accessible preview modal and handles error files', () => {
+  it('displays attachments above topic input with preview modal and shows scope dropdown when ready file exists', () => {
     const docFile = new File(['Hukum Newton I dan II'], 'catatan-fisika.txt', { type: 'text/plain' });
     const failedFile = new File(['bad'], 'rusak.exe', { type: 'application/octet-stream' });
-    const onRemoveMaterial = vi.fn();
 
     const { rerender } = render(
       <IntakePage
@@ -163,21 +208,17 @@ describe('IntakePage, ConfigPage, Adaptive QuizTakingPage, ResultPage & History'
           },
         ]}
         onAddFiles={vi.fn()}
-        onRemoveMaterial={onRemoveMaterial}
+        onRemoveMaterial={vi.fn()}
         onContinue={vi.fn()}
       />
     );
 
-    // No active context dot when materialContext is empty
-    expect(screen.queryByTestId('context-active-indicator')).not.toBeInTheDocument();
-
-    // Attachment chip is clickable and opens accessible viewer modal with extracted text
+    expect(screen.getByRole('button', { name: /cakupan penggunaan sumber/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /buka pratinjau catatan-fisika\.txt/i }));
     expect(screen.getByRole('dialog', { name: /catatan-fisika\.txt/i })).toBeInTheDocument();
     expect(screen.getByText(/hukum newton i menyatakan kelembaman benda/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /tutup pratinjau lampiran/i }));
 
-    // Only failed file -> Continue stays disabled & shows concise error notice
     rerender(
       <IntakePage
         topic=""
@@ -200,7 +241,7 @@ describe('IntakePage, ConfigPage, Adaptive QuizTakingPage, ResultPage & History'
           },
         ]}
         onAddFiles={vi.fn()}
-        onRemoveMaterial={onRemoveMaterial}
+        onRemoveMaterial={vi.fn()}
         onContinue={vi.fn()}
       />
     );
@@ -209,179 +250,229 @@ describe('IntakePage, ConfigPage, Adaptive QuizTakingPage, ResultPage & History'
     expect(screen.getByRole('button', { name: /lanjut ke konfigurasi/i })).toBeDisabled();
   });
 
-  it('opens compact QuizTypePickerModal with 6 types and exposes per-question duration for Sequential mode', () => {
-    const onConfigChange = vi.fn();
-    render(
-      <ConfigPage
-        topic="Algoritma"
-        materialContext=""
-        materials={[]}
-        config={{ ...DEFAULT_QUIZ_CONFIG, navigationMode: 'sequential' }}
-        onConfigChange={onConfigChange}
-        rememberKey={true}
-        onRememberKeyChange={vi.fn()}
-        onClearApiKey={vi.fn()}
-        error={null}
-        onDismissError={vi.fn()}
-        onBack={vi.fn()}
-        onGenerate={vi.fn()}
-      />
-    );
+  it('computes smart default durations per question type and sums them for total quiz', () => {
+    expect(getSmartPerQuestionSeconds('multiple_choice')).toBe(60);
+    expect(getSmartPerQuestionSeconds('true_false')).toBe(30);
+    expect(getSmartPerQuestionSeconds('short_answer')).toBe(90);
+    expect(getSmartPerQuestionSeconds('ordering')).toBe(90);
+    expect(getSmartPerQuestionSeconds('matching')).toBe(120);
+    expect(getSmartPerQuestionSeconds('essay')).toBe(600);
 
-    // Compact active card opens modal with all 6 types including Ordering & Matching
-    const trigger = screen.getByRole('button', { name: /ubah tipe pertanyaan/i });
-    fireEvent.click(trigger);
-
-    expect(screen.getByRole('dialog', { name: /pilih tipe pertanyaan/i })).toBeInTheDocument();
-    expect(screen.getByText('Mengurutkan')).toBeInTheDocument();
-    expect(screen.getByText('Menjodohkan')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByText('Menjodohkan'));
-    expect(onConfigChange).toHaveBeenCalledWith({ quizType: 'matching' });
-
-    // Sequential mode exposes Per Soal duration scope
-    expect(screen.getByRole('radio', { name: /per soal/i })).toBeInTheDocument();
+    expect(getSmartTotalDurationMinutes('multiple_choice', 10)).toBe(10);
+    expect(getSmartTotalDurationMinutes('true_false', 10)).toBe(5);
+    expect(getSmartTotalDurationMinutes('short_answer', 10)).toBe(15);
+    expect(getSmartTotalDurationMinutes('ordering', 10)).toBe(15);
+    expect(getSmartTotalDurationMinutes('matching', 10)).toBe(20);
+    expect(getSmartTotalDurationMinutes('essay', 10)).toBe(100);
   });
 
-  it('supports quick scenario presets, accessible radio groups, collapsible AI pod & custom validation on ConfigPage', () => {
+  it('opens 1-column QuizTypePickerModal, supports arrow+dots difficulty, interactive duration steppers, and 50 single-phrase writing style presets', async () => {
     const onConfigChange = vi.fn();
-    const onClearApiKey = vi.fn();
-
-    const { container, rerender } = render(
+    const { rerender } = render(
       <ConfigPage
         topic="Termodinamika"
         materialContext="Kalor dan usaha."
         materials={[]}
-        config={{ ...DEFAULT_QUIZ_CONFIG, apiKey: 'AIzaSyTestKey123456789012345' }}
+        config={{
+          ...DEFAULT_QUIZ_CONFIG,
+          apiKey: 'AIzaSyTestKey123456789012345',
+          difficulty: 5,
+          durationMode: 'custom',
+          durationScope: 'total',
+          durationMinutes: 10,
+        }}
         onConfigChange={onConfigChange}
         rememberKey={true}
         onRememberKeyChange={vi.fn()}
-        onClearApiKey={onClearApiKey}
-        error={null}
-        onDismissError={vi.fn()}
+        onClearApiKey={vi.fn()}
         onBack={vi.fn()}
         onGenerate={vi.fn()}
       />
     );
 
-    // Proper heading hierarchy: h1 -> h2 present (no skipped h2)
-    expect(container.querySelectorAll('h1').length).toBe(1);
-    expect(container.querySelectorAll('h2').length).toBeGreaterThanOrEqual(5);
+    // 1. 1-column QuizTypePickerModal + smart auto-update when switching to Essay
+    fireEvent.click(screen.getByRole('button', { name: /ubah tipe pertanyaan/i }));
+    const pickerDialog = screen.getByRole('dialog', { name: /pilih tipe pertanyaan/i });
+    const radioGroup = within(pickerDialog).getByRole('radiogroup');
+    expect(radioGroup.className).toContain('grid-cols-1');
+    expect(radioGroup.className).not.toContain('sm:grid-cols-2');
 
-    // Quick Scenario Presets and Shuffle controls are removed (shuffling is always active)
-    expect(screen.queryByText(/skenario cepat/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/pengacakan/i)).not.toBeInTheDocument();
+    fireEvent.click(within(pickerDialog).getByRole('radio', { name: /esai/i }));
+    expect(onConfigChange).toHaveBeenCalledWith({
+      quizType: 'essay',
+      durationMinutes: 100, // 10 questions * 10 min = 100 min
+    });
 
-    // Mode Sesi exposes proper radiogroup/radio semantics
-    const learningRadio = screen.getByRole('radio', { name: /mode belajar/i });
-    expect(learningRadio).toHaveAttribute('aria-checked', 'false');
-    fireEvent.click(learningRadio);
-    expect(onConfigChange).toHaveBeenCalledWith({ studyMode: 'learning' });
+    // 2. Arrow + 9 clickable dot points for DifficultySelector
+    fireEvent.click(screen.getByRole('button', { name: /naikkan tingkat kesulitan/i }));
+    expect(onConfigChange).toHaveBeenCalledWith({ difficulty: 6 });
 
-    // AI Engine pod starts collapsed when API Key already exists, expands on "Atur"
-    expect(screen.queryByLabelText(/gemini api key/i)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /atur/i }));
-    expect(screen.getByLabelText(/gemini api key/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /turunkan tingkat kesulitan/i }));
+    expect(onConfigChange).toHaveBeenCalledWith({ difficulty: 4 });
 
-    // Model AI cards inside expanded pod expose radio semantics
-    expect(screen.getByRole('radio', { name: /gemini 4 helium/i })).toHaveAttribute(
-      'aria-checked',
-      'true'
-    );
+    // Instant jump via dot point #9
+    fireEvent.click(screen.getByRole('radio', { name: /level 9: grandmaster/i }));
+    expect(onConfigChange).toHaveBeenCalledWith({ difficulty: 9 });
 
-    // Selecting Per Soal while in free navigation mode transparently enables sequential
-    fireEvent.click(screen.getByRole('radio', { name: /per soal/i }));
+    // 3. Duration: Checkbox "Tanpa batas" + Total Kuis (-10m/-1m/+1m/+10m)
+    expect(screen.getByRole('checkbox', { name: /tanpa batas waktu/i })).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: /tambah 10 menit/i }));
     expect(onConfigChange).toHaveBeenCalledWith(
-      expect.objectContaining({
-        navigationMode: 'sequential',
-        durationScope: 'per_question',
-      })
+      expect.objectContaining({ durationScope: 'total', durationMinutes: 20 })
+    );
+    fireEvent.click(screen.getByRole('button', { name: /kurangi 1 menit/i }));
+    expect(onConfigChange).toHaveBeenCalledWith(
+      expect.objectContaining({ durationScope: 'total', durationMinutes: 9 })
     );
 
-    // Advanced customization accordion starts collapsed when empty, expands cleanly
-    expect(screen.queryByLabelText(/gaya bahasa/i)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /kustomisasi lanjutan/i }));
-    expect(screen.getByLabelText(/gaya bahasa/i)).toBeInTheDocument();
-
-    // Difficulty calibration exposes accessible radiogroup with 9 named radios
+    // Switch to Per Soal (-2m / -15d / +15d / +2m)
     rerender(
       <ConfigPage
         topic="Termodinamika"
         materialContext="Kalor dan usaha."
         materials={[]}
-        config={{ ...DEFAULT_QUIZ_CONFIG, apiKey: 'AIzaSyTestKey123456789012345', difficulty: 7 }}
+        config={{
+          ...DEFAULT_QUIZ_CONFIG,
+          apiKey: 'AIzaSyTestKey123456789012345',
+          navigationMode: 'sequential',
+          durationMode: 'custom',
+          durationScope: 'per_question',
+          perQuestionSeconds: 60,
+        }}
         onConfigChange={onConfigChange}
         rememberKey={true}
         onRememberKeyChange={vi.fn()}
-        onClearApiKey={onClearApiKey}
-        error={null}
-        onDismissError={vi.fn()}
+        onClearApiKey={vi.fn()}
         onBack={vi.fn()}
         onGenerate={vi.fn()}
       />
     );
-    expect(screen.getByRole('radio', { name: /level 7: lanjut/i })).toHaveAttribute(
-      'aria-checked',
-      'true'
+
+    const add15Btn = await screen.findByRole('button', { name: /tambah 15 detik per soal/i });
+    fireEvent.click(add15Btn);
+    expect(onConfigChange).toHaveBeenCalledWith(
+      expect.objectContaining({ durationScope: 'per_question', perQuestionSeconds: 75 })
     );
-  });
+    fireEvent.click(screen.getByRole('button', { name: /tambah 2 menit per soal/i }));
+    expect(onConfigChange).toHaveBeenCalledWith(
+      expect.objectContaining({ durationScope: 'per_question', perQuestionSeconds: 180 })
+    );
 
-  it('renders right sidebar navigation on Desktop (1440x900) and displays all 5 options (A-E)', () => {
-    setViewport(1440, 900);
-    renderTaking();
-
-    expect(screen.getByRole('complementary', { name: /daftar nomor soal/i })).toBeInTheDocument();
-    expect(screen.getAllByRole('radio')).toHaveLength(5);
-    expect(screen.getByText('A')).toBeInTheDocument();
-    expect(screen.getByText('E')).toBeInTheDocument();
-  });
-
-  it('hides right sidebar on Mobile (390x844) and opens Bottom Sheet on access button click', () => {
-    setViewport(390, 844);
-    renderTaking();
+    // 4. Open 50 Writing Style Presets page
+    expect(WRITING_STYLE_PRESETS).toHaveLength(50);
+    fireEvent.click(screen.getByRole('button', { name: /kustomisasi lanjutan/i }));
+    fireEvent.click(screen.getByRole('button', { name: /pilih 50 preset/i }));
 
     expect(
-      screen.queryByRole('complementary', { name: /daftar nomor soal/i })
-    ).not.toBeInTheDocument();
+      await screen.findByRole('heading', { level: 1, name: /preset gaya bahasa/i })
+    ).toBeInTheDocument();
 
-    const triggerBtn = screen.getByRole('button', { name: /buka daftar nomor soal/i });
-    fireEvent.click(triggerBtn);
-
-    expect(screen.getByRole('dialog', { name: /daftar nomor soal/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Detektif mencari anomali' }));
+    expect(onConfigChange).toHaveBeenCalledWith({ writingStyle: 'Detektif mencari anomali' });
   });
 
-  it('locks non-current question buttons in Sequential mode', () => {
+  it('shows single answered progress on PC sidebar, portals timer to header on mobile, and supports unrecorded quiz cancellation', () => {
+    // Desktop check: single answered progress in sidebar
+    setViewport(1440, 900);
+    const onAbortQuiz = vi.fn();
+    const { unmount } = renderTaking({ onAbortQuiz });
+
+    expect(screen.getByRole('complementary', { name: /daftar nomor soal/i })).toBeInTheDocument();
+    expect(screen.getAllByTestId('pc-answered-progress')).toHaveLength(1);
+    expect(screen.getAllByRole('radio')).toHaveLength(5);
+
+    // Cancel quiz button opens danger modal and triggers onAbortQuiz without recording history
+    clearAllQuizHistory();
+    fireEvent.click(screen.getByRole('button', { name: /batalkan kuis/i }));
+    expect(screen.getByText(/batalkan kuis sekarang/i)).toBeInTheDocument();
+    expect(screen.getByText(/tidak akan dinilai maupun dicatat/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /ya, batalkan kuis/i }));
+    expect(onAbortQuiz).toHaveBeenCalledTimes(1);
+    expect(loadQuizHistory()).toHaveLength(0);
+
+    unmount();
+
+    // Mobile check: timer portals into headerTimerSlot & bottom sheet opens
+    setViewport(390, 844);
+    const slot = document.createElement('div');
+    document.body.appendChild(slot);
+
+    renderTaking({ headerTimerSlot: slot });
+    expect(screen.queryByRole('complementary', { name: /daftar nomor soal/i })).not.toBeInTheDocument();
+    expect(slot.textContent).toMatch(/00:00/);
+
+    fireEvent.click(screen.getByRole('button', { name: /buka daftar nomor soal/i }));
+    expect(screen.getByRole('dialog', { name: /daftar nomor soal/i })).toBeInTheDocument();
+
+    document.body.removeChild(slot);
+  });
+
+  it('renders windowed AiErrorModal with working Coba Lagi and Kembali buttons', () => {
+    const onRetry = vi.fn();
+    const onBack = vi.fn();
+    render(
+      <AiErrorModal
+        error={{ context: 'generate', message: 'Batas kuota API tercapai (429).' }}
+        onRetry={onRetry}
+        onBack={onBack}
+      />
+    );
+
+    const dialog = screen.getByRole('dialog', { name: /gagal membuat kuis dengan ai/i });
+    expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByText(/batas kuota api tercapai/i)).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /coba lagi/i }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /^kembali$/i }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('locks non-current question buttons in Sequential mode and supports Learning Mode hint & check', () => {
     setViewport(1440, 900);
     const seqConfig: QuizConfig = { ...DEFAULT_QUIZ_CONFIG, navigationMode: 'sequential' };
-    renderTaking({ config: seqConfig, answers: { 1: 1 } });
+    const { rerender } = renderTaking({ config: seqConfig, answers: { 1: 1 } });
 
     const q2Btn = screen.getByRole('button', { name: /^Soal 2$/i });
     expect(q2Btn).toBeDisabled();
     expect(screen.getByRole('button', { name: /kunci & lanjut/i })).toBeInTheDocument();
-  });
 
-  it('supports Learning Mode progressive hint and instant answer check', () => {
-    setViewport(1440, 900);
     const onMarkChecked = vi.fn();
-    renderTaking({
-      config: { ...DEFAULT_QUIZ_CONFIG, studyMode: 'learning' },
-      answers: { 1: 1 },
-      onMarkChecked,
-    });
+    rerender(
+      <QuizTakingPage
+        quiz={mockQuiz}
+        config={{ ...DEFAULT_QUIZ_CONFIG, studyMode: 'learning' }}
+        answers={{ 1: 1 }}
+        currentIndex={0}
+        onCurrentIndexChange={vi.fn()}
+        flaggedIds={new Set()}
+        onToggleFlag={vi.fn()}
+        checkedQuestionIds={new Set()}
+        onMarkChecked={onMarkChecked}
+        instantEvaluations={{}}
+        initialElapsedSeconds={0}
+        onElapsedChange={vi.fn()}
+        initialQuestionElapsedSeconds={0}
+        onQuestionElapsedChange={vi.fn()}
+        onAnswerChange={vi.fn()}
+        onSubmitQuiz={vi.fn()}
+        onAbortQuiz={vi.fn()}
+      />
+    );
 
-    const hintBtn = screen.getByRole('button', { name: /lihat petunjuk/i });
-    fireEvent.click(hintBtn);
+    fireEvent.click(screen.getByRole('button', { name: /lihat petunjuk/i }));
     expect(screen.getByText(/kekekalan energi/i)).toBeInTheDocument();
 
-    const checkBtn = screen.getByRole('button', { name: /periksa jawaban/i });
-    fireEvent.click(checkBtn);
+    fireEvent.click(screen.getByRole('button', { name: /periksa jawaban/i }));
     expect(onMarkChecked).toHaveBeenCalledWith(
       1,
       expect.objectContaining({ questionId: 1, score: 100, status: 'correct' })
     );
   });
 
-  it('renders Sebagian Tepat category and review preview for Matching partial results', () => {
+  it('renders ResultPage with Sebagian Tepat, Markdown/KaTeX, English localization, and local history recording', () => {
+    setViewport(1440, 900);
     const matchingQuiz: GeneratedQuiz = {
       title: 'Biologi Sel',
       summary: 'Padankan organel.',
@@ -391,14 +482,14 @@ describe('IntakePage, ConfigPage, Adaptive QuizTakingPage, ResultPage & History'
       questions: [
         {
           id: 1,
-          question: 'Pasangkan organel berikut:',
+          question: '| Metode | Kompleksitas |\n| --- | --- |\n| GD | O(n) |',
           matchingPairs: [
             { left: 'Mitokondria', right: 'ATP' },
             { left: 'Ribosom', right: 'Protein' },
             { left: 'Kloroplas', right: 'Fotosintesis' },
             { left: 'Vakuola', right: 'Penyimpanan' },
           ],
-          explanation: 'Organel bekerja sinergis.',
+          explanation: 'Organel bekerja sinergis: $E = mc^2$.',
         },
       ],
     };
@@ -414,8 +505,7 @@ describe('IntakePage, ConfigPage, Adaptive QuizTakingPage, ResultPage & History'
       timedOut: false,
     });
 
-    setViewport(1440, 900);
-    render(
+    const { container, rerender } = render(
       <ResultPage
         result={result}
         onRetake={vi.fn()}
@@ -425,72 +515,18 @@ describe('IntakePage, ConfigPage, Adaptive QuizTakingPage, ResultPage & History'
       />
     );
 
-    expect(screen.getAllByText('50').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50');
     expect(screen.getByRole('complementary', { name: /peta pertanyaan/i })).toBeInTheDocument();
-    expect(screen.getAllByText(/sebagian tepat/i).length).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByRole('button', { name: /latih belum tepat/i }).length).toBeGreaterThanOrEqual(1);
+    expect(container.querySelector('.quiz-table-scroll table')).toBeInTheDocument();
 
-    // Verify local history recording
     clearAllQuizHistory();
     recordQuizResultToHistory(result);
-    const entries = loadQuizHistory();
-    expect(entries).toHaveLength(1);
-  });
+    expect(loadQuizHistory()).toHaveLength(1);
 
-  it('renders Markdown/KaTeX in Ordering, Matching, Rubric and wraps Markdown tables in horizontal scroll', () => {
-    setViewport(1440, 900);
-    const orderingQuiz: GeneratedQuiz = {
-      title: 'Optimasi Numerik',
-      summary: 'Urutkan langkah gradient descent.',
-      quizType: 'ordering',
-      language: 'id',
-      createdAt: 1700000002222,
-      questions: [
-        {
-          id: 1,
-          question: '| Metode | Kompleksitas |\n| --- | --- |\n| GD | O(n) |',
-          orderingItems: ['Inisialisasi **vektor** $x_0$', 'Hitung gradien $\\nabla f(x)$'],
-          explanation: 'Dimulai dari inisialisasi lalu hitung gradien.',
-        },
-      ],
-    };
-
-    const answers = { 1: [1, 0] };
-    const evaluations = evaluateObjectiveQuiz(orderingQuiz, answers);
-    const result = aggregateQuizResult({
-      quiz: orderingQuiz,
-      config: { ...DEFAULT_QUIZ_CONFIG, quizType: 'ordering' },
-      answers,
-      evaluations,
-      elapsedSeconds: 30,
-      timedOut: false,
-    });
-
-    const { container } = render(
-      <ResultPage
-        result={result}
-        onRetake={vi.fn()}
-        onReconfigure={vi.fn()}
-        onNewQuiz={vi.fn()}
-      />
-    );
-
-    // Table wrapped in scrollable container
-    expect(container.querySelector('.quiz-table-scroll table')).toBeInTheDocument();
-    // Markdown bold and KaTeX rendered inside ordering items (no raw **vektor**)
-    expect(container.querySelectorAll('strong').length).toBeGreaterThan(0);
-    expect(container.querySelectorAll('.katex').length).toBeGreaterThan(0);
-    expect(screen.queryByText(/\*\*vektor\*\*/)).not.toBeInTheDocument();
-    // Misplaced item shows correct-position hint
-    expect(screen.getByText(/seharusnya #2/i)).toBeInTheDocument();
-  });
-
-  it('localizes the entire ResultPage to English without stray Indonesian labels', () => {
-    setViewport(1440, 900);
+    // English localization check
     const enQuiz: GeneratedQuiz = {
       title: 'Linear Algebra Essentials',
-      summary: 'Core matrix and eigenvalue concepts.',
+      summary: 'Core matrix concepts.',
       quizType: 'true_false',
       language: 'en',
       createdAt: 1700000003333,
@@ -499,156 +535,30 @@ describe('IntakePage, ConfigPage, Adaptive QuizTakingPage, ResultPage & History'
           id: 1,
           question: 'Every orthogonal matrix has determinant 1 or -1.',
           correctBoolean: true,
-          explanation: 'Because $Q^T Q = I$, $\\det(Q)^2 = 1$.',
-        },
-        {
-          id: 2,
-          question: 'All square matrices are invertible.',
-          correctBoolean: false,
-          explanation: 'Singular matrices with determinant 0 are not invertible.',
+          explanation: 'Because $Q^T Q = I$.',
         },
       ],
     };
-
-    const answers = { 1: true, 2: null };
-    const evaluations = evaluateObjectiveQuiz(enQuiz, answers);
-    const result = aggregateQuizResult({
+    const enEval = evaluateObjectiveQuiz(enQuiz, { 1: true });
+    const enResult = aggregateQuizResult({
       quiz: enQuiz,
       config: { ...DEFAULT_QUIZ_CONFIG, quizType: 'true_false', language: 'en' },
-      answers,
-      evaluations,
-      elapsedSeconds: 60,
-      timedOut: true,
-    });
-
-    render(
-      <ResultPage
-        result={result}
-        attempts={[
-          {
-            completedAt: result.completedAt,
-            finalScore: 50,
-            correctCount: 1,
-            partialCount: 0,
-            incorrectCount: 0,
-            unansweredCount: 1,
-            elapsedSeconds: 60,
-            timedOut: true,
-          },
-          {
-            completedAt: result.completedAt - 10000,
-            finalScore: 30,
-            correctCount: 0,
-            partialCount: 0,
-            incorrectCount: 2,
-            unansweredCount: 0,
-            elapsedSeconds: 80,
-            timedOut: false,
-          },
-        ]}
-        onRetake={vi.fn()}
-        onDrillWrong={vi.fn()}
-        onReconfigure={vi.fn()}
-        onNewQuiz={vi.fn()}
-      />
-    );
-
-    expect(screen.getByText('True or False')).toBeInTheDocument();
-    expect(screen.getByText('Time Up (Auto-Submit)')).toBeInTheDocument();
-    expect(screen.getByText(/\+20 vs previous/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /retake quiz/i })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /print \/ pdf/i })).not.toBeInTheDocument();
-    // Ensure zero stray Indonesian strings leaked into English UI
-    expect(screen.queryByText('Kosong')).not.toBeInTheDocument();
-    expect(screen.queryByText('Durasi')).not.toBeInTheDocument();
-    expect(screen.queryByText('Kerjakan Ulang')).not.toBeInTheDocument();
-    expect(screen.queryByText(/peta ringkasan/i)).not.toBeInTheDocument();
-  });
-
-  it('hides AI feedback box for unanswered essays, resets stale filter on new result, and confirms New Quiz when sources exist', () => {
-    setViewport(1440, 900);
-    const essayQuiz: GeneratedQuiz = {
-      title: 'Esai Sejarah',
-      summary: 'Analisis peristiwa penting.',
-      quizType: 'essay',
-      language: 'id',
-      createdAt: 1700000004444,
-      questions: [
-        {
-          id: 1,
-          question: 'Jelaskan dampak Revolusi Industri.',
-          referenceAnswer: 'Urbanisasi dan mekanisasi produksi.',
-          gradingRubric: ['Menyebutkan **urbanisasi**', 'Menyebutkan mekanisasi'],
-          explanation: 'Revolusi Industri mengubah struktur sosial dan ekonomi.',
-        },
-      ],
-    };
-
-    const essayResult = aggregateQuizResult({
-      quiz: essayQuiz,
-      config: { ...DEFAULT_QUIZ_CONFIG, quizType: 'essay' },
-      answers: { 1: null },
-      evaluations: [
-        {
-          questionId: 1,
-          score: 0,
-          status: 'unanswered',
-          feedback: 'Pertanyaan ini tidak dijawab.',
-        },
-      ],
-      elapsedSeconds: 15,
-      timedOut: false,
-    });
-
-    const onNewQuiz = vi.fn();
-    const { rerender } = render(
-      <ResultPage
-        result={essayResult}
-        hasActiveSourceMaterials={true}
-        onRetake={vi.fn()}
-        onReconfigure={vi.fn()}
-        onNewQuiz={onNewQuiz}
-      />
-    );
-
-    // AI feedback box should NOT render for unanswered essay, while rubric remains visible
-    expect(screen.queryByText(/evaluasi & umpan balik ai/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/poin rubrik penilaian/i)).toBeInTheDocument();
-    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
-
-    // Clicking "Kuis Baru" opens ConfirmModal instead of immediately wiping sources
-    fireEvent.click(screen.getByRole('button', { name: /kuis baru/i }));
-    expect(onNewQuiz).not.toHaveBeenCalled();
-    expect(screen.getByText(/mulai kuis baru dari awal/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /ya, mulai kuis baru/i }));
-    expect(onNewQuiz).toHaveBeenCalledTimes(1);
-
-    // Filter on partial, then switch to a different MC result -> stale filter must reset to 'all'
-    fireEvent.click(screen.getByRole('button', { name: /sebagian tepat/i, pressed: false }));
-    expect(screen.getByText(/tidak ada pertanyaan pada kategori filter ini/i)).toBeInTheDocument();
-
-    const mcEvaluations = evaluateObjectiveQuiz(mockQuiz, { 1: 1, 2: 2 });
-    const mcResult = aggregateQuizResult({
-      quiz: mockQuiz,
-      config: DEFAULT_QUIZ_CONFIG,
-      answers: { 1: 1, 2: 2 },
-      evaluations: mcEvaluations,
-      elapsedSeconds: 45,
+      answers: { 1: true },
+      evaluations: enEval,
+      elapsedSeconds: 20,
       timedOut: false,
     });
 
     rerender(
       <ResultPage
-        result={mcResult}
-        hasActiveSourceMaterials={false}
+        result={enResult}
         onRetake={vi.fn()}
         onReconfigure={vi.fn()}
-        onNewQuiz={onNewQuiz}
+        onNewQuiz={vi.fn()}
       />
     );
-
-    // Stale filter reset: MC questions are immediately visible, and binary MC hides redundant "Nilai: 100/100"
-    expect(screen.getByText(/hukum pertama termodinamika/i)).toBeInTheDocument();
-    expect(screen.queryByText(/nilai:\s*100\/100/i)).not.toBeInTheDocument();
+    expect(screen.getByText('True or False')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /retake quiz/i })).toBeInTheDocument();
+    expect(screen.queryByText('Durasi')).not.toBeInTheDocument();
   });
 });

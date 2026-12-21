@@ -1,6 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { CheckCircle2, X } from 'lucide-react';
+import { CheckCircle2, X, XCircle } from 'lucide-react';
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { MODAL_OVERLAY_VARIANTS, SPRING_SMOOTH, SPRING_SNAPPY } from '../../constants/motion';
 import type { NavPresentation } from '../../hooks/useDeviceProfile';
 import type { NavigationMode, QuizQuestion, UserAnswerMap } from '../../types/quiz';
 import { QuestionNavGrid } from './QuestionNavGrid';
@@ -17,6 +19,7 @@ interface MobileNavSheetProps {
   onSelectIndex: (index: number) => void;
   onClose: () => void;
   onRequestSubmit: () => void;
+  onRequestAbort?: () => void;
 }
 
 export function MobileNavSheet({
@@ -31,6 +34,7 @@ export function MobileNavSheet({
   onSelectIndex,
   onClose,
   onRequestSubmit,
+  onRequestAbort,
 }: MobileNavSheetProps) {
   useEffect(() => {
     if (!open) return;
@@ -48,32 +52,32 @@ export function MobileNavSheet({
 
   const isDrawer = presentation === 'drawer';
 
-  return (
+  const sheetNode = (
     <AnimatePresence>
       {open && (
         <div role="dialog" aria-modal="true" aria-label="Daftar nomor soal" className="fixed inset-0 z-50">
           {/* Backdrop */}
           <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            variants={MODAL_OVERLAY_VARIANTS}
+            initial="initial"
+            animate="animate"
+            exit="exit"
             onClick={onClose}
-            className="fixed inset-0 bg-zinc-950/45 backdrop-blur-xs"
+            className="fixed inset-0 bg-zinc-950/45 backdrop-blur-sm"
           />
 
-          {/* Adaptive Panel: Bottom Sheet for Mobile, Right Slide-Over Drawer for Tablet Portrait */}
+          {/* Adaptive Panel: Bottom Sheet for Mobile, Right Slide-Over Drawer for Tablet Portrait (Flat, Zero Shadow) */}
           <motion.div
             initial={isDrawer ? { x: '100%' } : { y: '100%' }}
             animate={isDrawer ? { x: 0 } : { y: 0 }}
             exit={isDrawer ? { x: '100%' } : { y: '100%' }}
-            transition={{ type: 'spring', stiffness: 380, damping: 36 }}
+            transition={SPRING_SMOOTH}
             className={
               isDrawer
-                ? 'fixed inset-y-0 right-0 z-10 flex w-84 max-w-[88vw] flex-col border-l border-zinc-200 bg-white p-5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900'
-                : 'fixed inset-x-0 bottom-0 z-10 flex max-h-[80dvh] flex-col rounded-t-3xl border-t border-zinc-200 bg-white p-5 pb-safe shadow-2xl dark:border-zinc-800 dark:bg-zinc-900'
+                ? 'fixed inset-y-0 right-0 z-10 flex w-84 max-w-[88vw] flex-col border-l border-zinc-200 bg-[var(--bg-surface)] p-5 dark:border-zinc-800'
+                : 'fixed inset-x-0 bottom-0 z-10 flex max-h-[82dvh] flex-col rounded-t-3xl border-t border-zinc-200 bg-[var(--bg-surface)] p-5 pb-safe dark:border-zinc-800'
             }
           >
-            {/* Mobile drag pill handle */}
             {!isDrawer && (
               <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" />
             )}
@@ -93,7 +97,7 @@ export function MobileNavSheet({
                 type="button"
                 onClick={onClose}
                 aria-label="Tutup daftar nomor soal"
-                className="rounded-xl border border-zinc-200 p-2 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                className="rounded-xl bg-white p-2 text-zinc-500 transition-colors hover:bg-zinc-200/75 hover:text-zinc-900 dark:bg-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -111,25 +115,46 @@ export function MobileNavSheet({
               />
             </div>
 
-            {/* Footer CTA */}
-            {navigationMode === 'free' && (
-              <div className="mt-4 border-t border-zinc-100 pt-4 dark:border-zinc-800">
-                <button
+            {/* Footer Actions */}
+            <div className="mt-4 space-y-2 border-t border-zinc-200/75 pt-4 dark:border-zinc-800">
+              {navigationMode === 'free' && (
+                <motion.button
+                  whileTap={{ scale: 0.97 }}
+                  transition={SPRING_SNAPPY}
                   type="button"
                   onClick={() => {
                     onClose();
                     onRequestSubmit();
                   }}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-zinc-950 px-4 py-3 text-sm font-semibold text-white transition-all active:scale-[0.98] dark:bg-indigo-500"
+                  className="cta-shimmer flex w-full items-center justify-center gap-2 rounded-2xl bg-zinc-950 px-4 py-3 text-sm font-semibold text-white dark:bg-indigo-500"
                 >
                   <CheckCircle2 className="h-4 w-4" />
                   <span>Selesaikan Kuis</span>
-                </button>
-              </div>
-            )}
+                </motion.button>
+              )}
+
+              {onRequestAbort && (
+                <motion.button
+                  whileTap={{ scale: 0.97 }}
+                  transition={SPRING_SNAPPY}
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onRequestAbort();
+                  }}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-2xl bg-white px-4 py-2.5 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50 dark:bg-zinc-900 dark:text-rose-400 dark:hover:bg-rose-500/15"
+                >
+                  <XCircle className="h-3.5 w-3.5" />
+                  <span>Batalkan Kuis</span>
+                </motion.button>
+              )}
+            </div>
           </motion.div>
         </div>
       )}
     </AnimatePresence>
   );
+
+  if (typeof document === 'undefined') return sheetNode;
+  return createPortal(sheetNode, document.body);
 }

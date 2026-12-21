@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertCircle, AlertTriangle, Loader2, X } from 'lucide-react';
+import { SPRING_SNAPPY } from '../../constants/motion';
 import { formatFileSize, getCategoryLabel } from '../../services/fileProcessor';
 import type { UploadedMaterial } from '../../types/quiz';
 import { getAttachmentCategoryVisual } from './AttachmentViewerModal';
@@ -22,8 +23,8 @@ export function AttachmentStrip({
       initial={{ opacity: 0, height: 0 }}
       animate={{ opacity: 1, height: 'auto' }}
       exit={{ opacity: 0, height: 0 }}
-      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-      className="overflow-hidden border-b border-zinc-100/90 dark:border-zinc-800/80"
+      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+      className="overflow-hidden border-b border-zinc-200/75 dark:border-zinc-800/80"
     >
       <div
         aria-label="Daftar lampiran terunggah"
@@ -39,16 +40,16 @@ export function AttachmentStrip({
               <motion.div
                 key={item.id}
                 layout
-                initial={{ opacity: 0, scale: 0.92, y: 4 }}
+                initial={{ opacity: 0, scale: 0.9, y: 6 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.9, y: -4 }}
-                transition={{ type: 'spring', stiffness: 440, damping: 30 }}
-                className={`group relative flex shrink-0 items-center rounded-2xl border border-b-2 transition-all ${
+                exit={{ opacity: 0, scale: 0.88, y: -4 }}
+                transition={SPRING_SNAPPY}
+                className={`group relative flex shrink-0 items-center rounded-2xl transition-colors ${
                   isError
-                    ? 'border-rose-300/90 border-b-rose-400/90 bg-rose-50/80 dark:border-rose-500/40 dark:border-b-rose-700/80 dark:bg-rose-950/35'
+                    ? 'bg-rose-50 ring-1 ring-rose-200/80 dark:bg-rose-950/40 dark:ring-rose-500/35'
                     : item.wasTruncated
-                      ? 'border-amber-300/90 border-b-amber-400/90 bg-amber-50/60 dark:border-amber-500/35 dark:border-b-amber-700/80 dark:bg-amber-950/25'
-                      : 'border-zinc-200/90 border-b-zinc-300/80 bg-zinc-50/80 hover:border-indigo-300 hover:bg-white dark:border-zinc-800 dark:border-b-zinc-950 dark:bg-zinc-950/80 dark:hover:border-indigo-500/45 dark:hover:bg-zinc-900'
+                      ? 'bg-amber-50 ring-1 ring-amber-200/80 dark:bg-amber-950/30 dark:ring-amber-500/35'
+                      : 'bg-white hover:bg-zinc-50 dark:bg-zinc-950 dark:hover:bg-zinc-900'
                 }`}
               >
                 {/* Clickable preview trigger */}
@@ -62,7 +63,7 @@ export function AttachmentStrip({
                     <img
                       src={item.previewUrl}
                       alt={item.name}
-                      className="h-9 w-9 shrink-0 rounded-xl border border-zinc-200/80 object-cover dark:border-zinc-700"
+                      className="h-9 w-9 shrink-0 rounded-xl object-cover"
                     />
                   ) : (
                     <span
@@ -110,7 +111,7 @@ export function AttachmentStrip({
                   </div>
                 </button>
 
-                {/* Remove button (sibling button, valid HTML5) */}
+                {/* Remove button */}
                 <button
                   type="button"
                   onClick={() => onRemove(item.id)}

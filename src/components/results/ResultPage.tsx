@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PAGE_VARIANTS, SPRING_SNAPPY } from '../../constants/motion';
 import { supportsPartialStatus } from '../../constants/presets';
 import { getQuizUiText } from '../../constants/quizLabels';
 import { useDeviceProfile } from '../../hooks/useDeviceProfile';
@@ -23,7 +24,6 @@ import type {
   QuizResult,
 } from '../../types/quiz';
 import { ConfirmModal } from '../ui/ConfirmModal';
-import { ToastBanner } from '../ui/ToastBanner';
 import { QuestionReviewCard } from './QuestionReviewCard';
 import { ScoreHeroCard, type HeroMetricFilterTarget } from './ScoreHeroCard';
 
@@ -32,8 +32,6 @@ interface ResultPageProps {
   attempts?: QuizAttemptSummary[];
   canUseRemedialAi?: boolean;
   hasActiveSourceMaterials?: boolean;
-  error?: string | null;
-  onDismissError?: () => void;
   onRetake: () => void;
   onDrillWrong?: () => void;
   onGenerateRemedialAi?: () => void;
@@ -79,8 +77,6 @@ export function ResultPage({
   attempts = [],
   canUseRemedialAi = false,
   hasActiveSourceMaterials = false,
-  error = null,
-  onDismissError,
   onRetake,
   onDrillWrong,
   onGenerateRemedialAi,
@@ -103,7 +99,6 @@ export function ResultPage({
   const highlightTimerRef = useRef<number | null>(null);
   const reviewAnchorRef = useRef<HTMLDivElement | null>(null);
 
-  // Guard against stale state if ResultPage ever receives a new result without remounting
   const resultIdentity = `${result.quiz.createdAt}-${result.completedAt}`;
   useEffect(() => {
     setFilter('all');
@@ -176,7 +171,6 @@ export function ResultPage({
     [filteredItems]
   );
 
-  // Sync expand/collapse state strictly with currently visible filteredItems
   const allVisibleOpen =
     filteredItems.length > 0 && filteredItems.every(({ question }) => Boolean(openMap[question.id]));
 
@@ -191,7 +185,6 @@ export function ResultPage({
     });
   };
 
-  // Reliable scroll + focus + highlight after any filter reset/render commit
   useEffect(() => {
     if (pendingScrollId === null) return;
     const targetId = pendingScrollId;
@@ -222,12 +215,10 @@ export function ResultPage({
 
   const scrollToQuestion = useCallback(
     (questionId: number) => {
-      // Only reset filter/search if the target question is hidden by current view
       if (!filteredIdSet.has(questionId)) {
         if (filter !== 'all') setFilter('all');
         if (searchQuery.trim()) setSearchQuery('');
       }
-      // Open the target question's explanation automatically when jumped to
       setOpenMap((prev) => (prev[questionId] ? prev : { ...prev, [questionId]: true }));
       setPendingScrollId(questionId);
     },
@@ -282,9 +273,7 @@ export function ResultPage({
       <>
         <div
           className={
-            device.showRightSidebar
-              ? 'grid grid-cols-5 gap-2'
-              : 'flex flex-wrap gap-2'
+            device.showRightSidebar ? 'grid grid-cols-5 gap-2' : 'flex flex-wrap gap-2'
           }
         >
           {visibleQuestions.map((q, idx) => {
@@ -295,22 +284,24 @@ export function ResultPage({
 
             const chipTone =
               status === 'correct'
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-200'
+                ? 'bg-emerald-100/85 text-emerald-800 hover:bg-emerald-200/80 dark:bg-emerald-500/18 dark:text-emerald-200'
                 : status === 'partial'
-                  ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-500/35 dark:bg-amber-500/15 dark:text-amber-200'
+                  ? 'bg-amber-100/85 text-amber-900 hover:bg-amber-200/80 dark:bg-amber-500/18 dark:text-amber-200'
                   : status === 'incorrect'
-                    ? 'border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100 dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-200'
-                    : 'border-dashed border-zinc-300 bg-zinc-100 text-zinc-700 hover:bg-zinc-200/70 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300';
+                    ? 'bg-rose-100/85 text-rose-800 hover:bg-rose-200/80 dark:bg-rose-500/18 dark:text-rose-200'
+                    : 'surface-control text-zinc-700 hover:bg-zinc-200/80 dark:text-zinc-300';
 
             return (
-              <button
+              <motion.button
                 key={q.id}
+                whileTap={{ scale: 0.92 }}
+                transition={SPRING_SNAPPY}
                 type="button"
                 onClick={() => scrollToQuestion(q.id)}
                 aria-label={`${ui.questionPrefix} ${idx + 1} — ${ui.statusLabels[status]}`}
                 className={`relative flex h-10 ${
                   device.showRightSidebar ? 'w-full' : 'w-10'
-                } items-center justify-center rounded-xl border font-mono text-xs font-semibold transition-all active:scale-95 ${chipTone} ${
+                } items-center justify-center rounded-xl font-mono text-xs font-semibold transition-colors ${chipTone} ${
                   !inActiveFilter ? 'opacity-45 hover:opacity-100' : ''
                 } ${
                   isActiveTarget
@@ -319,7 +310,6 @@ export function ResultPage({
                 } ${focusRing}`}
               >
                 <span>{idx + 1}</span>
-                {/* Non-color status micro-glyph for WCAG 1.4.1 */}
                 {status === 'correct' && (
                   <Check aria-hidden="true" className="absolute right-1 top-1 h-2.5 w-2.5" />
                 )}
@@ -335,7 +325,7 @@ export function ResultPage({
                     className="absolute right-1 top-1 h-2.5 w-2.5"
                   />
                 )}
-              </button>
+              </motion.button>
             );
           })}
         </div>
@@ -344,7 +334,7 @@ export function ResultPage({
           <button
             type="button"
             onClick={() => setMobileMapExpanded((prev) => !prev)}
-            className={`mt-3 inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300 ${focusRing}`}
+            className={`surface-control mt-3 inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-200/80 dark:text-zinc-300 ${focusRing}`}
           >
             {mobileMapExpanded
               ? ui.questionMapCollapse
@@ -352,8 +342,7 @@ export function ResultPage({
           </button>
         )}
 
-        {/* Concise Status Legend */}
-        <div className="mt-3.5 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 border-t border-zinc-100 pt-3 text-[11px] text-zinc-600 dark:border-zinc-800/80 dark:text-zinc-400">
+        <div className="mt-3.5 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 border-t border-zinc-200/75 pt-3 text-[11px] text-zinc-600 dark:border-zinc-800/80 dark:text-zinc-400">
           <span className="inline-flex items-center gap-1">
             <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
             <span>{ui.statusLabels.correct}</span>
@@ -381,15 +370,13 @@ export function ResultPage({
 
   return (
     <motion.section
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.3 }}
-      className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 sm:pt-8 lg:pb-16"
+      variants={PAGE_VARIANTS}
+      initial="initial"
+      animate="animate"
+      exit="exit"
+      className="mx-auto w-full max-w-6xl px-4 pb-28 pt-5 sm:px-6 sm:pt-7 lg:pb-16"
     >
-      {error && onDismissError && <ToastBanner message={error} onDismiss={onDismissError} />}
-
-      {/* 1. Editorial Score Hero with Dominant Score, Edge-to-Edge Bar & Single-Row Action Bar */}
+      {/* 1. Score Hero */}
       <ScoreHeroCard
         result={result}
         attempts={attempts}
@@ -402,12 +389,9 @@ export function ResultPage({
         onNewQuiz={handleRequestNewQuiz}
       />
 
-      {/* Mobile / Portrait Tablet Question Map (above filters) */}
+      {/* Mobile / Portrait Tablet Question Map (Divider-separated on Mobile) */}
       {!device.showRightSidebar && (
-        <nav
-          aria-label={ui.questionMapTitle}
-          className="mt-5 rounded-3xl border border-zinc-200/90 bg-white p-4 sm:p-5 dark:border-zinc-800/90 dark:bg-zinc-900/75"
-        >
+        <nav aria-label={ui.questionMapTitle} className="surface-section sm:mt-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
@@ -421,7 +405,7 @@ export function ResultPage({
               <button
                 type="button"
                 onClick={jumpToNextWeak}
-                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-500/35 dark:bg-amber-500/15 dark:text-amber-200 ${focusRing}`}
+                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-amber-100/90 px-3 py-1.5 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-200/80 dark:bg-amber-500/18 dark:text-amber-200 ${focusRing}`}
               >
                 <ArrowDown className="h-3.5 w-3.5" />
                 <span>{ui.jumpNextWeakAction}</span>
@@ -432,21 +416,20 @@ export function ResultPage({
         </nav>
       )}
 
-      {/* 2. Adaptive Review Body (2-Column Sticky Sidebar on Desktop / Single Column on Mobile) */}
+      {/* 2. Adaptive Review Body */}
       <div
         ref={reviewAnchorRef}
         className={
           device.showRightSidebar
             ? 'mt-6 grid scroll-mt-20 grid-cols-[minmax(0,1fr)_280px] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_304px]'
-            : 'mt-6 scroll-mt-20'
+            : 'mt-4 scroll-mt-20 sm:mt-6'
         }
       >
-        {/* Left / Primary Review Stream */}
         <div className="min-w-0">
           <h2 className="sr-only">{ui.reviewSectionTitle}</h2>
 
-          {/* Sticky Filter, Search & Expand/Collapse Bar */}
-          <div className="sticky top-[60px] z-10 mb-4 space-y-2.5 rounded-2xl border border-zinc-200/90 bg-white/92 p-3 shadow-[0_6px_24px_rgba(9,9,11,0.04)] backdrop-blur-xl sm:top-[68px] dark:border-zinc-800/90 dark:bg-zinc-900/92 dark:shadow-none">
+          {/* Sticky Flat Filter, Search & Expand/Collapse Bar */}
+          <div className="sticky top-[56px] z-10 mb-3 space-y-2.5 border-b border-zinc-200/80 bg-white/90 py-3 backdrop-blur-xl sm:top-[64px] sm:mb-4 sm:rounded-2xl sm:border-0 sm:bg-[var(--bg-surface)]/92 sm:p-3 dark:border-zinc-800/80 dark:bg-zinc-950/90 dark:sm:bg-zinc-900/92">
             <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-wrap items-center gap-1.5">
                 {filterButtons.map((btn) => {
@@ -457,10 +440,10 @@ export function ResultPage({
                       type="button"
                       aria-pressed={active}
                       onClick={() => setFilter(btn.id)}
-                      className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-all ${
+                      className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-colors ${
                         active
-                          ? 'border-zinc-950 bg-zinc-950 text-white dark:border-indigo-500 dark:bg-indigo-500 dark:text-white'
-                          : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-300'
+                          ? 'bg-zinc-950 text-white dark:bg-indigo-500 dark:text-white'
+                          : 'surface-control text-zinc-700 hover:bg-zinc-200/80 dark:text-zinc-300 dark:hover:bg-zinc-800'
                       } ${focusRing}`}
                     >
                       <span>{btn.label}</span>
@@ -468,7 +451,7 @@ export function ResultPage({
                         className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] ${
                           active
                             ? 'bg-white/20 text-white'
-                            : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+                            : 'bg-zinc-200/80 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
                         }`}
                       >
                         {btn.count}
@@ -482,7 +465,7 @@ export function ResultPage({
                 <button
                   type="button"
                   onClick={toggleAllVisibleExplanations}
-                  className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 self-start rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-50 hover:text-zinc-950 sm:self-auto dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-200 dark:hover:bg-zinc-800 ${focusRing}`}
+                  className={`surface-control inline-flex min-h-[36px] shrink-0 items-center gap-1.5 self-start rounded-xl px-3 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-200/80 hover:text-zinc-950 sm:self-auto dark:text-zinc-200 dark:hover:bg-zinc-800 ${focusRing}`}
                 >
                   {allVisibleOpen ? (
                     <>
@@ -508,7 +491,7 @@ export function ResultPage({
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={ui.searchPlaceholder}
                   aria-label={ui.searchPlaceholder}
-                  className="w-full rounded-xl border border-zinc-200 bg-zinc-50/70 py-2 pl-9 pr-9 text-xs text-zinc-950 placeholder:text-zinc-500 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-400"
+                  className="surface-control w-full rounded-xl py-2 pl-9 pr-9 text-xs text-zinc-950 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:text-zinc-100 dark:placeholder:text-zinc-400"
                 />
                 {searchQuery && (
                   <button
@@ -524,14 +507,12 @@ export function ResultPage({
             )}
           </div>
 
-          {/* Screen-reader polite live announcement for filtered list */}
           <p className="sr-only" aria-live="polite">
             {filteredItems.length} {ui.questionCountSuffix}
           </p>
 
-          {/* Question Review Cards */}
           {filteredItems.length === 0 ? (
-            <div className="rounded-3xl border border-dashed border-zinc-200 bg-white/80 p-10 text-center dark:border-zinc-800 dark:bg-zinc-900/50">
+            <div className="rounded-3xl border border-dashed border-zinc-200 p-10 text-center dark:border-zinc-800">
               <p className="text-sm text-zinc-600 dark:text-zinc-400">
                 {searchQuery.trim() ? ui.emptySearchMessage : ui.emptyFilterMessage}
               </p>
@@ -542,14 +523,14 @@ export function ResultPage({
                     setFilter('all');
                     setSearchQuery('');
                   }}
-                  className={`mt-4 inline-flex min-h-[38px] items-center rounded-xl border border-zinc-200 bg-white px-4 py-2 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 ${focusRing}`}
+                  className={`mt-4 inline-flex min-h-[38px] items-center rounded-xl bg-[var(--bg-surface)] px-4 py-2 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-200/80 dark:text-zinc-200 dark:hover:bg-zinc-800 ${focusRing}`}
                 >
                   {ui.resetFilterAction}
                 </button>
               )}
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="sm:space-y-4">
               {filteredItems.map(({ question, index, evaluation }) => (
                 <QuestionReviewCard
                   key={question.id}
@@ -573,13 +554,10 @@ export function ResultPage({
           )}
         </div>
 
-        {/* Right Sticky Navigation Sidebar (Desktop & Tablet Landscape) */}
+        {/* Right Sticky Navigation Sidebar */}
         {device.showRightSidebar && (
-          <aside
-            aria-label={ui.questionMapTitle}
-            className="sticky top-20 space-y-4"
-          >
-            <div className="rounded-3xl border border-zinc-200/90 bg-white p-4 shadow-[0_6px_26px_rgba(9,9,11,0.03)] dark:border-zinc-800/90 dark:bg-zinc-900/80 dark:shadow-none">
+          <aside aria-label={ui.questionMapTitle} className="sticky top-20 space-y-4">
+            <div className="surface-card p-4">
               <div className="mb-3">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
                   {ui.questionMapTitle}
@@ -597,7 +575,7 @@ export function ResultPage({
                 <button
                   type="button"
                   onClick={jumpToNextWeak}
-                  className={`mt-4 flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100 dark:border-amber-500/35 dark:bg-amber-500/15 dark:text-amber-200 dark:hover:bg-amber-500/25 ${focusRing}`}
+                  className={`mt-4 flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-2xl bg-amber-100/90 px-3 py-2 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-200/80 dark:bg-amber-500/18 dark:text-amber-200 dark:hover:bg-amber-500/28 ${focusRing}`}
                 >
                   <ArrowDown className="h-3.5 w-3.5 shrink-0" />
                   <span>{ui.jumpNextWeakAction}</span>
@@ -605,14 +583,13 @@ export function ResultPage({
               )}
             </div>
 
-            {/* Compact Sticky Scroll/Practice Controls */}
-            <div className="rounded-3xl border border-zinc-200/90 bg-white p-3.5 shadow-[0_6px_26px_rgba(9,9,11,0.03)] dark:border-zinc-800/90 dark:bg-zinc-900/80 dark:shadow-none">
+            <div className="surface-card p-3.5">
               <div className="flex flex-col gap-2">
                 {weakCount > 0 && onDrillWrong && (
                   <button
                     type="button"
                     onClick={onDrillWrong}
-                    className={`flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100 dark:border-amber-500/35 dark:bg-amber-500/15 dark:text-amber-200 ${focusRing}`}
+                    className={`flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl bg-amber-100/90 px-3 py-2 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-200/80 dark:bg-amber-500/18 dark:text-amber-200 ${focusRing}`}
                   >
                     <Target className="h-3.5 w-3.5 shrink-0" />
                     <span>
@@ -634,7 +611,7 @@ export function ResultPage({
                     type="button"
                     onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
                     aria-label={ui.scrollToTopLabel}
-                    className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 ${focusRing}`}
+                    className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-200 ${focusRing}`}
                   >
                     <ArrowUp className="h-3.5 w-3.5 shrink-0" />
                     <span>{result.quiz.language === 'en' ? 'Top' : 'Atas'}</span>
@@ -646,7 +623,7 @@ export function ResultPage({
         )}
       </div>
 
-      {/* Animated Mobile/Tablet Floating Quick-Action Dock (Safe-Area Aware, No Destructive Button) */}
+      {/* Flat Floating Mobile Quick-Action Dock (Zero Shadow) */}
       {!device.showRightSidebar && (
         <AnimatePresence>
           {showFloatingDock && (
@@ -654,14 +631,14 @@ export function ResultPage({
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 20 }}
-              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              transition={SPRING_SNAPPY}
               className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex justify-center px-4 pb-safe"
             >
-              <div className="pointer-events-auto flex items-center gap-1.5 rounded-2xl border border-zinc-200/90 bg-white/95 p-1.5 shadow-[0_12px_32px_rgba(9,9,11,0.14)] backdrop-blur-xl dark:border-zinc-700/90 dark:bg-zinc-900/95">
+              <div className="pointer-events-auto flex items-center gap-1.5 rounded-2xl border border-zinc-200 bg-white/95 p-1.5 backdrop-blur-xl dark:border-zinc-800 dark:bg-zinc-900/95">
                 <button
                   type="button"
                   onClick={onRetake}
-                  className={`inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-xl bg-zinc-950 px-3.5 py-2 text-xs font-semibold text-white transition-all hover:bg-zinc-800 active:scale-95 dark:bg-indigo-500 dark:text-white dark:hover:bg-indigo-400 ${focusRing}`}
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-xl bg-zinc-950 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 dark:bg-indigo-500 dark:hover:bg-indigo-400 ${focusRing}`}
                 >
                   <RotateCcw className="h-3.5 w-3.5 shrink-0" />
                   <span>{ui.retakeShortAction}</span>
@@ -670,7 +647,7 @@ export function ResultPage({
                   <button
                     type="button"
                     onClick={onDrillWrong}
-                    className={`inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100 active:scale-95 dark:border-amber-500/35 dark:bg-amber-500/20 dark:text-amber-200 ${focusRing}`}
+                    className={`inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-xl bg-amber-100/90 px-3.5 py-2 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-200/80 dark:bg-amber-500/20 dark:text-amber-200 ${focusRing}`}
                   >
                     <Target className="h-3.5 w-3.5 shrink-0" />
                     <span>
@@ -682,7 +659,7 @@ export function ResultPage({
                   type="button"
                   onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
                   aria-label={ui.scrollToTopLabel}
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-zinc-50 text-zinc-700 transition-colors hover:bg-zinc-100 active:scale-95 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 ${focusRing}`}
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-surface)] text-zinc-700 transition-colors hover:bg-zinc-200/80 dark:text-zinc-200 ${focusRing}`}
                 >
                   <ArrowUp className="h-4 w-4" />
                 </button>
@@ -692,7 +669,7 @@ export function ResultPage({
         </AnimatePresence>
       )}
 
-      {/* Conditional Confirmation Modal for New Quiz */}
+      {/* Confirmation Modal for New Quiz */}
       <ConfirmModal
         open={confirmNewQuizOpen}
         title={ui.confirmNewQuizTitle}
