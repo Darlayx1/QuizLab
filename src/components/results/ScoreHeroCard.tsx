@@ -16,7 +16,14 @@ import {
   XCircle,
 } from 'lucide-react';
 import { getModelLabel } from '../../constants/models';
-import { SPRING_BOUNCY, SPRING_SNAPPY } from '../../constants/motion';
+import {
+  EASE_EMPHASIS,
+  EASE_PREMIUM,
+  SPRING_BOUNCY,
+  SPRING_SNAPPY,
+  STAGGER_FAST,
+  STAGGER_ITEM,
+} from '../../constants/motion';
 import { supportsPartialStatus } from '../../constants/presets';
 import { getQuizUiText } from '../../constants/quizLabels';
 import { formatDurationClock } from '../../hooks/useQuizTimer';
@@ -28,6 +35,8 @@ import {
 } from '../../services/gradingService';
 import type { QuizAttemptSummary, QuizResult } from '../../types/quiz';
 import { CountUpNumber } from '../ui/AnimatedNumber';
+import { CelebrationCanvas } from '../ui/CelebrationCanvas';
+import { SpotlightSurface } from '../ui/SpotlightSurface';
 
 export type HeroMetricFilterTarget = 'correct' | 'partial' | 'incorrect' | 'unanswered';
 
@@ -55,6 +64,21 @@ function getScoreTextTone(tone: ScoreTone): string {
       return 'text-amber-600 dark:text-amber-400';
     case 'rose':
       return 'text-rose-600 dark:text-rose-400';
+  }
+}
+
+function getScoreHaloClass(tone: ScoreTone): string {
+  switch (tone) {
+    case 'emerald':
+      return 'bg-emerald-400/20 dark:bg-emerald-400/18';
+    case 'indigo':
+      return 'bg-indigo-400/20 dark:bg-indigo-400/18';
+    case 'sky':
+      return 'bg-sky-400/20 dark:bg-sky-400/18';
+    case 'amber':
+      return 'bg-amber-400/20 dark:bg-amber-400/18';
+    case 'rose':
+      return 'bg-rose-400/20 dark:bg-rose-400/18';
   }
 }
 
@@ -108,6 +132,8 @@ export function ScoreHeroCard({
   const badgeToneClass = getScoreToneBadgeClass(predicate.tone);
   const barToneClass = getScoreToneBarClass(predicate.tone);
   const scoreTextClass = getScoreTextTone(predicate.tone);
+  const scoreHaloClass = getScoreHaloClass(predicate.tone);
+  const isGrandCelebration = result.finalScore >= 100 || (isCelebration && isPersonalBest);
 
   const drillLabel =
     result.partialCount > 0 ? ui.drillWeakAction : ui.drillWrongAction;
@@ -118,32 +144,27 @@ export function ScoreHeroCard({
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900';
 
   return (
-    <div className="surface-section relative overflow-hidden sm:p-7">
-      {/* Subtle Celebratory Confetti Dots for High Scores (>= 80) */}
+    <SpotlightSurface className="surface-section relative overflow-hidden sm:p-7">
+      {/* Celebratory Canvas 2D Ribbon & Sparkle Burst for High Scores (>= 80) */}
       {isCelebration && (
-        <div aria-hidden="true" className="pointer-events-none absolute right-6 top-6 flex gap-2">
-          {[0, 1, 2, 3].map((idx) => (
-            <motion.span
-              key={idx}
-              initial={{ opacity: 0, y: 8, scale: 0 }}
-              animate={{
-                opacity: [0, 0.85, 0.35],
-                y: [8, -4 - idx * 2, 0],
-                scale: [0, 1.15, 0.9],
-              }}
-              transition={{ ...SPRING_BOUNCY, delay: 0.25 + idx * 0.08 }}
-              className={`h-2 w-2 rounded-full ${
-                idx % 2 === 0
-                  ? 'bg-emerald-400/70 dark:bg-emerald-400/50'
-                  : 'bg-indigo-400/70 dark:bg-indigo-400/50'
-              }`}
-            />
-          ))}
-        </div>
+        <CelebrationCanvas
+          active
+          mode="hero"
+          intensity={isGrandCelebration ? 'grand' : 'standard'}
+        />
       )}
 
+      {/* Soft Radial Score Aura Glow */}
+      <motion.div
+        aria-hidden="true"
+        initial={{ opacity: 0, scale: 0.75 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.75, ease: EASE_EMPHASIS }}
+        className={`pointer-events-none absolute -left-12 top-24 h-44 w-56 rounded-full blur-3xl ${scoreHaloClass}`}
+      />
+
       {/* Band 1: Quiz Identity & Session Metadata */}
-      <div>
+      <div className="relative z-10">
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-300">
           <span className="surface-control rounded-lg px-2.5 py-0.5 font-medium text-zinc-800 dark:text-zinc-200">
             {ui.quizTypeLabels[result.quiz.quizType]}
@@ -182,7 +203,7 @@ export function ScoreHeroCard({
       </div>
 
       {/* Band 2: Dominant Animated Score Numeral & Predicate */}
-      <div className="mt-6 border-t border-zinc-200/75 pt-5 dark:border-zinc-800/80">
+      <div className="relative z-10 mt-6 border-t border-zinc-200/75 pt-5 dark:border-zinc-800/80">
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -195,25 +216,36 @@ export function ScoreHeroCard({
                 </span>
               )}
               {isPersonalBest && (
-                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                <motion.span
+                  initial={{ scale: 0.7, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ ...SPRING_BOUNCY, delay: 0.35 }}
+                  className="cta-shimmer inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+                >
                   <Award className="h-3 w-3" />
                   <span>{ui.bestRecordLabel}</span>
-                </span>
+                </motion.span>
               )}
             </div>
 
             <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-              <span
+              <motion.span
+                initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ duration: 0.38, ease: EASE_PREMIUM }}
                 className={`font-mono text-5xl font-extrabold leading-none tracking-tighter tabular-nums sm:text-6xl ${scoreTextClass}`}
               >
-                <CountUpNumber value={result.finalScore} />
-              </span>
+                <CountUpNumber value={result.finalScore} duration={0.92} delay={0.08} />
+              </motion.span>
               <span className="font-mono text-lg font-medium text-zinc-500 sm:text-xl dark:text-zinc-400">
                 / 100
               </span>
 
               {scoreDelta !== null && (
-                <span
+                <motion.span
+                  initial={{ opacity: 0, scale: 0.85, x: -4 }}
+                  animate={{ opacity: 1, scale: 1, x: 0 }}
+                  transition={{ ...SPRING_BOUNCY, delay: 0.3 }}
                   className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold ${
                     scoreDelta > 0
                       ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
@@ -239,24 +271,32 @@ export function ScoreHeroCard({
                   ) : (
                     <span>{ui.deltaSameLabel}</span>
                   )}
-                </span>
+                </motion.span>
               )}
             </div>
           </div>
 
-          <div className="md:max-w-md md:text-right">
-            <span
+          <motion.div
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.32, delay: 0.16, ease: EASE_PREMIUM }}
+            className="md:max-w-md md:text-right"
+          >
+            <motion.span
+              initial={{ scale: 0.88 }}
+              animate={{ scale: 1 }}
+              transition={{ ...SPRING_BOUNCY, delay: 0.22 }}
               className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${badgeToneClass}`}
             >
               {predicate.label}
-            </span>
+            </motion.span>
             <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
               {predicate.feedback}
             </p>
-          </div>
+          </motion.div>
         </div>
 
-        {/* Band 3: Full-Width Score Progress Bar */}
+        {/* Band 3: Full-Width Score Progress Bar with Sequential Milestone Highlights */}
         <div className="mt-4 w-full">
           <div
             role="progressbar"
@@ -283,8 +323,8 @@ export function ScoreHeroCard({
               <motion.div
                 initial={{ width: '0%' }}
                 animate={{ width: `${clampedScore}%` }}
-                transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
-                className={`h-full rounded-full ${barToneClass}`}
+                transition={{ duration: 0.95, delay: 0.12, ease: EASE_EMPHASIS }}
+                className={`progress-shimmer h-full rounded-full ${barToneClass}`}
               />
             )}
           </div>
@@ -294,22 +334,51 @@ export function ScoreHeroCard({
             className="relative mt-1.5 h-4 font-mono text-[11px] text-zinc-500 dark:text-zinc-400"
           >
             <span className="absolute left-0">0</span>
-            <span className="absolute left-[50%] hidden -translate-x-1/2 sm:inline">50</span>
-            <span className="absolute left-[75%] hidden -translate-x-1/2 sm:inline">75</span>
-            <span className="absolute left-[90%] hidden -translate-x-1/2 sm:inline">90</span>
-            <span className="absolute right-0">100</span>
+            {[
+              { mark: 50, delay: 0.42 },
+              { mark: 75, delay: 0.58 },
+              { mark: 90, delay: 0.72 },
+            ].map(({ mark, delay }) => {
+              const reached = clampedScore >= mark;
+              return (
+                <motion.span
+                  key={mark}
+                  initial={false}
+                  animate={
+                    reached
+                      ? { scale: [1, 1.18, 1], opacity: 1 }
+                      : { scale: 1, opacity: 0.65 }
+                  }
+                  transition={{ duration: 0.32, delay }}
+                  style={{ left: `${mark}%` }}
+                  className={`absolute hidden -translate-x-1/2 sm:inline ${
+                    reached ? `font-bold ${scoreTextClass}` : ''
+                  }`}
+                >
+                  {mark}
+                </motion.span>
+              );
+            })}
+            <span className={`absolute right-0 ${clampedScore >= 100 ? `font-bold ${scoreTextClass}` : ''}`}>
+              100
+            </span>
           </div>
         </div>
       </div>
 
-      {/* Band 4: Metrics Breakdown Strip */}
-      <div
-        className={`mt-5 grid gap-2.5 ${
+      {/* Band 4: Metrics Breakdown Strip (Staggered Entrance + CountUp) */}
+      <motion.div
+        variants={STAGGER_FAST}
+        initial="hidden"
+        animate="visible"
+        className={`relative z-10 mt-5 grid gap-2.5 ${
           hasPartialCategory ? 'grid-cols-2 sm:grid-cols-5' : 'grid-cols-2 sm:grid-cols-4'
         }`}
       >
         <motion.button
-          whileTap={{ scale: 0.97 }}
+          variants={STAGGER_ITEM}
+          whileHover={onSelectMetricFilter ? { y: -2, scale: 1.01 } : undefined}
+          whileTap={onSelectMetricFilter ? { scale: 0.97 } : undefined}
           transition={SPRING_SNAPPY}
           type="button"
           onClick={() => onSelectMetricFilter?.('correct')}
@@ -322,7 +391,7 @@ export function ScoreHeroCard({
           </div>
           <div className="mt-1.5 flex items-baseline justify-between gap-1">
             <span className="font-mono text-xl font-bold text-zinc-950 dark:text-zinc-50">
-              {result.correctCount}
+              <CountUpNumber value={result.correctCount} duration={0.7} delay={0.18} />
             </span>
             <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
               {pct(result.correctCount)}%
@@ -332,7 +401,9 @@ export function ScoreHeroCard({
 
         {hasPartialCategory && (
           <motion.button
-            whileTap={{ scale: 0.97 }}
+            variants={STAGGER_ITEM}
+            whileHover={onSelectMetricFilter ? { y: -2, scale: 1.01 } : undefined}
+            whileTap={onSelectMetricFilter ? { scale: 0.97 } : undefined}
             transition={SPRING_SNAPPY}
             type="button"
             onClick={() => onSelectMetricFilter?.('partial')}
@@ -345,7 +416,7 @@ export function ScoreHeroCard({
             </div>
             <div className="mt-1.5 flex items-baseline justify-between gap-1">
               <span className="font-mono text-xl font-bold text-zinc-950 dark:text-zinc-50">
-                {result.partialCount}
+                <CountUpNumber value={result.partialCount} duration={0.7} delay={0.22} />
               </span>
               <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
                 {pct(result.partialCount)}%
@@ -355,7 +426,9 @@ export function ScoreHeroCard({
         )}
 
         <motion.button
-          whileTap={{ scale: 0.97 }}
+          variants={STAGGER_ITEM}
+          whileHover={onSelectMetricFilter ? { y: -2, scale: 1.01 } : undefined}
+          whileTap={onSelectMetricFilter ? { scale: 0.97 } : undefined}
           transition={SPRING_SNAPPY}
           type="button"
           onClick={() => onSelectMetricFilter?.('incorrect')}
@@ -368,7 +441,7 @@ export function ScoreHeroCard({
           </div>
           <div className="mt-1.5 flex items-baseline justify-between gap-1">
             <span className="font-mono text-xl font-bold text-zinc-950 dark:text-zinc-50">
-              {result.incorrectCount}
+              <CountUpNumber value={result.incorrectCount} duration={0.7} delay={0.26} />
             </span>
             <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
               {pct(result.incorrectCount)}%
@@ -377,7 +450,9 @@ export function ScoreHeroCard({
         </motion.button>
 
         <motion.button
-          whileTap={{ scale: 0.97 }}
+          variants={STAGGER_ITEM}
+          whileHover={onSelectMetricFilter ? { y: -2, scale: 1.01 } : undefined}
+          whileTap={onSelectMetricFilter ? { scale: 0.97 } : undefined}
           transition={SPRING_SNAPPY}
           type="button"
           onClick={() => onSelectMetricFilter?.('unanswered')}
@@ -390,7 +465,7 @@ export function ScoreHeroCard({
           </div>
           <div className="mt-1.5 flex items-baseline justify-between gap-1">
             <span className="font-mono text-xl font-bold text-zinc-950 dark:text-zinc-50">
-              {result.unansweredCount}
+              <CountUpNumber value={result.unansweredCount} duration={0.7} delay={0.3} />
             </span>
             <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
               {pct(result.unansweredCount)}%
@@ -398,7 +473,8 @@ export function ScoreHeroCard({
           </div>
         </motion.button>
 
-        <div
+        <motion.div
+          variants={STAGGER_ITEM}
           className={`surface-control rounded-2xl px-3.5 py-3 ${
             hasPartialCategory ? 'col-span-2 sm:col-span-1' : ''
           }`}
@@ -417,28 +493,29 @@ export function ScoreHeroCard({
                 : `~${avgSecondsPerQuestion} ${ui.avgPerQuestionSuffix}`}
             </span>
           </div>
-        </div>
-      </div>
+        </motion.div>
+      </motion.div>
 
       {/* Band 5: Single-Row Horizontal Action Bar */}
-      <div className="mt-6 border-t border-zinc-200/75 pt-5 dark:border-zinc-800/80">
+      <div className="relative z-10 mt-6 border-t border-zinc-200/75 pt-5 dark:border-zinc-800/80">
         <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2">
             <motion.button
               whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.97 }}
+              whileTap={{ scale: 0.96 }}
               transition={SPRING_SNAPPY}
               type="button"
               onClick={onRetake}
-              className={`cta-shimmer inline-flex min-h-[40px] items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-zinc-950 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 sm:text-sm dark:bg-indigo-500 dark:text-white dark:hover:bg-indigo-400 ${focusRing}`}
+              className={`cta-shimmer group inline-flex min-h-[40px] items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-zinc-950 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 sm:text-sm dark:bg-indigo-500 dark:text-white dark:hover:bg-indigo-400 ${focusRing}`}
             >
-              <RotateCcw className="h-4 w-4 shrink-0" />
+              <RotateCcw className="h-4 w-4 shrink-0 transition-transform duration-300 group-hover:-rotate-90" />
               <span>{ui.retakeAction}</span>
             </motion.button>
 
             {weakCount > 0 && onDrillWrong && (
               <motion.button
-                whileTap={{ scale: 0.97 }}
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.96 }}
                 transition={SPRING_SNAPPY}
                 type="button"
                 onClick={onDrillWrong}
@@ -453,7 +530,8 @@ export function ScoreHeroCard({
 
             {weakCount > 0 && onGenerateRemedialAi && (
               <motion.button
-                whileTap={{ scale: 0.97 }}
+                whileHover={canUseRemedialAi ? { scale: 1.02 } : undefined}
+                whileTap={canUseRemedialAi ? { scale: 0.96 } : undefined}
                 transition={SPRING_SNAPPY}
                 type="button"
                 disabled={!canUseRemedialAi}
@@ -463,9 +541,9 @@ export function ScoreHeroCard({
                     : ui.remedialAiMissingKeyHint
                 }
                 onClick={onGenerateRemedialAi}
-                className={`inline-flex min-h-[40px] items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-indigo-50 px-4 py-2 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm dark:bg-indigo-500/18 dark:text-indigo-300 dark:hover:bg-indigo-500/28 ${focusRing}`}
+                className={`group inline-flex min-h-[40px] items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-indigo-50 px-4 py-2 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm dark:bg-indigo-500/18 dark:text-indigo-300 dark:hover:bg-indigo-500/28 ${focusRing}`}
               >
-                <Sparkles className="h-4 w-4 shrink-0" />
+                <Sparkles className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover:rotate-12 group-hover:scale-110" />
                 <span>{ui.remedialAiAction}</span>
               </motion.button>
             )}
@@ -473,7 +551,8 @@ export function ScoreHeroCard({
 
           <div className="flex flex-wrap items-center gap-2">
             <motion.button
-              whileTap={{ scale: 0.97 }}
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.96 }}
               transition={SPRING_SNAPPY}
               type="button"
               onClick={onReconfigure}
@@ -484,13 +563,14 @@ export function ScoreHeroCard({
             </motion.button>
 
             <motion.button
-              whileTap={{ scale: 0.97 }}
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.96 }}
               transition={SPRING_SNAPPY}
               type="button"
               onClick={onNewQuiz}
-              className={`surface-control inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl px-3.5 py-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-200/80 hover:text-zinc-950 sm:text-sm dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 ${focusRing}`}
+              className={`surface-control group inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl px-3.5 py-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-200/80 hover:text-zinc-950 sm:text-sm dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 ${focusRing}`}
             >
-              <Plus className="h-3.5 w-3.5 shrink-0" />
+              <Plus className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-hover:rotate-90" />
               <span>{ui.newQuizAction}</span>
             </motion.button>
           </div>
@@ -510,6 +590,6 @@ export function ScoreHeroCard({
           </div>
         )}
       </div>
-    </div>
+    </SpotlightSurface>
   );
 }

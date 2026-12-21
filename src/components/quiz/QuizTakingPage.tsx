@@ -51,6 +51,8 @@ interface QuizTakingPageProps {
   onAnswerChange: (questionId: number, value: UserAnswerValue) => void;
   onSubmitQuiz: (elapsedSeconds: number, timedOut: boolean) => void;
   onAbortQuiz?: () => void;
+  /** Optional urgency observer to synchronize AmbientCanvas breathing on critical timer */
+  onUrgencyChange?: (urgency: 'normal' | 'warning' | 'critical') => void;
   /** Optional portal target inside AppHeader so mobile timer stays sticky & always visible */
   headerTimerSlot?: HTMLElement | null;
 }
@@ -77,6 +79,7 @@ export function QuizTakingPage({
   onAnswerChange,
   onSubmitQuiz,
   onAbortQuiz,
+  onUrgencyChange,
   headerTimerSlot = null,
 }: QuizTakingPageProps) {
   const device = useDeviceProfile();
@@ -161,6 +164,10 @@ export function QuizTakingPage({
     ? perQuestionTimer.remainingSeconds
     : totalTimer.remainingSeconds;
   const activeUrgency = isPerQuestionTimed ? perQuestionTimer.urgency : totalTimer.urgency;
+
+  useEffect(() => {
+    onUrgencyChange?.(activeUrgency);
+  }, [activeUrgency, onUrgencyChange]);
 
   useEffect(() => {
     if (device.showRightSidebar && navOverlayOpen) {
@@ -377,11 +384,15 @@ export function QuizTakingPage({
 
         {/* Hairline Answered Progress Bar — ONLY on Mobile/Portrait Tablet (PC uses single bar in DesktopNavSidebar) */}
         {!device.showRightSidebar && (
-          <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-zinc-200/80 dark:bg-zinc-800">
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200/80 dark:bg-zinc-800">
             <motion.div
               animate={{ width: `${mobileAnsweredPct}%` }}
               transition={SPRING_SMOOTH}
-              className="h-full rounded-full bg-indigo-600 dark:bg-indigo-500"
+              className={`progress-shimmer h-full rounded-full transition-colors duration-300 ${
+                mobileAnsweredPct === 100
+                  ? 'bg-emerald-500 dark:bg-emerald-400'
+                  : 'bg-indigo-600 dark:bg-indigo-500'
+              }`}
             />
           </div>
         )}
@@ -479,14 +490,15 @@ export function QuizTakingPage({
               {!isSequential ? (
                 <>
                   <motion.button
+                    whileHover={isFirst ? undefined : { scale: 1.02 }}
                     whileTap={isFirst ? undefined : { scale: 0.96 }}
                     transition={SPRING_SNAPPY}
                     type="button"
                     disabled={isFirst}
                     onClick={() => handleSelectQuestion(safeIndex - 1)}
-                    className="inline-flex items-center gap-2 rounded-2xl bg-[var(--bg-surface)] px-4 py-2.5 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-200/80 disabled:cursor-not-allowed disabled:opacity-35 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                    className="group inline-flex items-center gap-2 rounded-2xl bg-[var(--bg-surface)] px-4 py-2.5 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-200/80 disabled:cursor-not-allowed disabled:opacity-35 dark:text-zinc-200 dark:hover:bg-zinc-800"
                   >
-                    <ArrowLeft className="h-4 w-4" />
+                    <ArrowLeft className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-0.5" />
                     <span>Sebelumnya</span>
                   </motion.button>
 
@@ -517,10 +529,10 @@ export function QuizTakingPage({
                       transition={SPRING_SNAPPY}
                       type="button"
                       onClick={() => handleSelectQuestion(safeIndex + 1)}
-                      className="inline-flex items-center gap-2 rounded-2xl bg-zinc-950 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+                      className="group inline-flex items-center gap-2 rounded-2xl bg-zinc-950 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
                     >
                       <span>Selanjutnya</span>
-                      <ArrowRight className="h-4 w-4" />
+                      <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                     </motion.button>
                   )}
                 </>

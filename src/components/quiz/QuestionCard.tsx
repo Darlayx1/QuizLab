@@ -1,7 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   BookOpen,
-  Check,
   CheckCircle2,
   Eye,
   Flag,
@@ -12,7 +11,14 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useState } from 'react';
-import { SLIDE_HORIZONTAL, SPRING_BOUNCY, SPRING_SNAPPY } from '../../constants/motion';
+import {
+  EASE_PREMIUM,
+  ERROR_SHAKE_ANIMATE,
+  FLAG_WAVE_ANIMATE,
+  SLIDE_HORIZONTAL,
+  SPRING_BOUNCY,
+  SPRING_SNAPPY,
+} from '../../constants/motion';
 import { OPTION_LETTERS } from '../../constants/presets';
 import { getQuizUiText } from '../../constants/quizLabels';
 import { isMatchingAnswerMap } from '../../services/gradingService';
@@ -25,6 +31,9 @@ import type {
   StudyMode,
   UserAnswerValue,
 } from '../../types/quiz';
+import { AnimatedCheckSvg } from '../ui/AnimatedIcons';
+import { RollingNumber } from '../ui/AnimatedNumber';
+import { CelebrationCanvas } from '../ui/CelebrationCanvas';
 import { MarkdownContent } from '../ui/MarkdownContent';
 import { MatchingQuestionInput } from './MatchingQuestionInput';
 import { OrderingQuestionInput } from './OrderingQuestionInput';
@@ -135,7 +144,8 @@ export function QuestionCard({
         <div className="flex items-center gap-2">
           {isLearningMode && question.hint && (
             <motion.button
-              whileTap={{ scale: 0.95 }}
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.94 }}
               transition={SPRING_SNAPPY}
               type="button"
               onClick={() => setHintVisible((prev) => !prev)}
@@ -145,14 +155,20 @@ export function QuestionCard({
                   : 'surface-control text-zinc-600 hover:bg-indigo-50 hover:text-indigo-600 dark:text-zinc-300'
               }`}
             >
-              <Lightbulb className="h-3.5 w-3.5" />
+              <motion.span
+                animate={hintVisible ? { scale: [1, 1.24, 1], rotate: [0, -10, 8, 0] } : { scale: 1 }}
+                transition={{ duration: 0.4, ease: EASE_PREMIUM }}
+              >
+                <Lightbulb className={`h-3.5 w-3.5 ${hintVisible ? 'fill-amber-400/35 text-amber-500 dark:text-amber-300' : ''}`} />
+              </motion.span>
               <span>{hintVisible ? ui.hintHide : ui.hintShow}</span>
             </motion.button>
           )}
 
           {navigationMode === 'free' && (
             <motion.button
-              whileTap={{ scale: 0.95 }}
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.94 }}
               transition={SPRING_SNAPPY}
               type="button"
               onClick={onToggleFlag}
@@ -162,7 +178,12 @@ export function QuestionCard({
                   : 'surface-control text-zinc-500 hover:bg-zinc-200/75 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
               }`}
             >
-              <Flag className={`h-3.5 w-3.5 ${isFlagged ? 'fill-current' : ''}`} />
+              <motion.span
+                key={isFlagged ? 'flagged' : 'unflagged'}
+                animate={isFlagged ? FLAG_WAVE_ANIMATE : undefined}
+              >
+                <Flag className={`h-3.5 w-3.5 ${isFlagged ? 'fill-current' : ''}`} />
+              </motion.span>
               <span>{isFlagged ? 'Ditandai' : 'Ragu-ragu'}</span>
             </motion.button>
           )}
@@ -225,9 +246,18 @@ export function QuestionCard({
               return (
                 <motion.button
                   key={idx}
-                  whileHover={inputsLocked ? undefined : { scale: 1.005 }}
-                  whileTap={inputsLocked ? undefined : { scale: 0.99 }}
-                  transition={SPRING_SNAPPY}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={
+                    showWrongHighlight
+                      ? { ...ERROR_SHAKE_ANIMATE, opacity: 1, y: 0 }
+                      : { opacity: 1, y: 0 }
+                  }
+                  transition={{
+                    opacity: { duration: 0.2, delay: idx * 0.022, ease: EASE_PREMIUM },
+                    y: { duration: 0.24, delay: idx * 0.022, ease: EASE_PREMIUM },
+                  }}
+                  whileHover={inputsLocked ? undefined : { scale: 1.006, x: 2 }}
+                  whileTap={inputsLocked ? undefined : { scale: 0.988 }}
                   type="button"
                   role="radio"
                   aria-checked={selected}
@@ -235,7 +265,9 @@ export function QuestionCard({
                   onClick={() => onAnswerChange(idx)}
                   className={`group flex w-full items-start gap-3.5 rounded-2xl p-3.5 text-left transition-colors disabled:cursor-default sm:p-4 ${optClass}`}
                 >
-                  <span
+                  <motion.span
+                    animate={selected || showCorrectHighlight ? { scale: [0.88, 1.08, 1] } : { scale: 1 }}
+                    transition={SPRING_BOUNCY}
                     className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold transition-colors ${
                       showCorrectHighlight
                         ? 'bg-emerald-600 text-white'
@@ -243,11 +275,11 @@ export function QuestionCard({
                           ? 'bg-rose-600 text-white'
                           : selected
                             ? 'bg-indigo-600 text-white dark:bg-indigo-500'
-                            : 'bg-[var(--bg-surface)] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+                            : 'bg-[var(--bg-surface)] text-zinc-600 group-hover:text-zinc-900 dark:bg-zinc-800 dark:text-zinc-300'
                     }`}
                   >
                     {letter}
-                  </span>
+                  </motion.span>
                   <div className="min-w-0 flex-1 pt-0.5 text-sm text-zinc-800 sm:text-[15px] dark:text-zinc-200">
                     <MarkdownContent content={optText} />
                   </div>
@@ -256,9 +288,19 @@ export function QuestionCard({
                       initial={{ scale: 0 }}
                       animate={{ scale: 1 }}
                       transition={SPRING_BOUNCY}
-                      className="mt-1 shrink-0"
+                      className="mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white dark:bg-indigo-500"
                     >
-                      <CheckCircle2 className="h-4.5 w-4.5 text-indigo-600 dark:text-indigo-400" />
+                      <AnimatedCheckSvg className="h-3 w-3" strokeWidth={2.8} />
+                    </motion.span>
+                  )}
+                  {showCorrectHighlight && (
+                    <motion.span
+                      initial={{ scale: 0 }}
+                      animate={{ scale: 1 }}
+                      transition={SPRING_BOUNCY}
+                      className="mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white"
+                    >
+                      <AnimatedCheckSvg className="h-3 w-3" strokeWidth={2.8} />
                     </motion.span>
                   )}
                 </motion.button>
@@ -280,8 +322,9 @@ export function QuestionCard({
               return (
                 <motion.button
                   key={String(item.value)}
-                  whileHover={inputsLocked ? undefined : { scale: 1.01 }}
-                  whileTap={inputsLocked ? undefined : { scale: 0.985 }}
+                  animate={isWrongChoice ? ERROR_SHAKE_ANIMATE : undefined}
+                  whileHover={inputsLocked ? undefined : { scale: 1.014, y: -1 }}
+                  whileTap={inputsLocked ? undefined : { scale: 0.98 }}
                   transition={SPRING_SNAPPY}
                   type="button"
                   role="radio"
@@ -304,7 +347,9 @@ export function QuestionCard({
                     </span>
                     <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{item.sub}</p>
                   </div>
-                  <div
+                  <motion.div
+                    animate={selected ? { scale: [0.85, 1.1, 1] } : { scale: 1 }}
+                    transition={SPRING_BOUNCY}
                     className={`flex h-8 w-8 items-center justify-center rounded-xl font-mono text-xs font-bold transition-colors ${
                       isCorrectChoice
                         ? 'bg-emerald-600 text-white'
@@ -315,8 +360,8 @@ export function QuestionCard({
                             : 'bg-[var(--bg-surface)] text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
                     }`}
                   >
-                    {selected ? <Check className="h-4 w-4" /> : item.shortcut}
-                  </div>
+                    {selected ? <AnimatedCheckSvg className="h-4 w-4" /> : item.shortcut}
+                  </motion.div>
                 </motion.button>
               );
             })}
@@ -365,11 +410,13 @@ export function QuestionCard({
               onChange={(e) => onAnswerChange(e.target.value)}
               placeholder={ui.shortAnswerPlaceholder}
               autoFocus
-              className="surface-control w-full rounded-2xl px-4 py-3.5 text-sm text-zinc-950 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/35 disabled:opacity-75 sm:text-base dark:text-zinc-100"
+              className="surface-control focus-aura w-full rounded-2xl px-4 py-3.5 text-sm text-zinc-950 placeholder:text-zinc-400 focus:outline-none disabled:opacity-75 sm:text-base dark:text-zinc-100"
             />
             <div className="mt-2 flex items-center justify-between text-xs text-zinc-400 dark:text-zinc-500">
               <span>{ui.shortAnswerHelper}</span>
-              <span className="font-mono">{stringVal.length} karakter</span>
+              <span className="font-mono">
+                <RollingNumber value={stringVal.length} /> karakter
+              </span>
             </div>
           </div>
         )}
@@ -389,11 +436,13 @@ export function QuestionCard({
               disabled={inputsLocked}
               onChange={(e) => onAnswerChange(e.target.value)}
               placeholder={ui.essayPlaceholder}
-              className="surface-control w-full resize-y rounded-2xl px-4 py-3.5 text-sm leading-relaxed text-zinc-950 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/35 disabled:opacity-75 sm:text-[15px] dark:text-zinc-100"
+              className="surface-control focus-aura w-full resize-y rounded-2xl px-4 py-3.5 text-sm leading-relaxed text-zinc-950 placeholder:text-zinc-400 focus:outline-none disabled:opacity-75 sm:text-[15px] dark:text-zinc-100"
             />
             <div className="mt-2 flex items-center justify-between text-xs text-zinc-400 dark:text-zinc-500">
               <span>{ui.essayHelper}</span>
-              <span className="font-mono">{wordCount} kata</span>
+              <span className="font-mono">
+                <RollingNumber value={wordCount} /> kata
+              </span>
             </div>
           </div>
         )}
@@ -423,8 +472,16 @@ export function QuestionCard({
               className="space-y-3"
             >
               {instantEvaluation && evalBannerTone && (
-                <div className={`rounded-2xl p-4 ${evalBannerTone.box}`}>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.96, y: 6 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  transition={SPRING_BOUNCY}
+                  className={`relative overflow-hidden rounded-2xl p-4 ${evalBannerTone.box}`}
+                >
+                  {instantEvaluation.status === 'correct' && (
+                    <CelebrationCanvas active mode="micro" />
+                  )}
+                  <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 font-display text-sm font-bold">
                       <evalBannerTone.icon className={`h-4.5 w-4.5 ${evalBannerTone.iconColor}`} />
                       <span>{ui.statusLabels[instantEvaluation.status]}</span>
@@ -433,10 +490,10 @@ export function QuestionCard({
                       {ui.scoreLabel}: {instantEvaluation.score}/100
                     </span>
                   </div>
-                  <div className="mt-2 text-xs leading-relaxed sm:text-sm">
+                  <div className="relative z-10 mt-2 text-xs leading-relaxed sm:text-sm">
                     <MarkdownContent content={instantEvaluation.feedback} />
                   </div>
-                </div>
+                </motion.div>
               )}
 
               {isOpenEnded && (

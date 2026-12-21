@@ -27,6 +27,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   PAGE_VARIANTS,
+  SPRING_BOUNCY,
   SPRING_SNAPPY,
   STAGGER_CONTAINER,
   STAGGER_ITEM,
@@ -49,8 +50,10 @@ import {
   getSourceStrictnessMeta,
 } from '../../constants/presets';
 import type { QuizConfig, QuizType, UploadedMaterial } from '../../types/quiz';
+import { AnimatedCheckSvg } from '../ui/AnimatedIcons';
 import { RollingNumber } from '../ui/AnimatedNumber';
 import { SegmentedControl } from '../ui/SegmentedControl';
+import { SpotlightSurface } from '../ui/SpotlightSurface';
 import { ApiSettingsCard } from './ApiSettingsCard';
 import { DifficultySelector } from './DifficultySelector';
 import { DurationSelector } from './DurationSelector';
@@ -131,6 +134,7 @@ export function ConfigPage({
   const [subView, setSubView] = useState<'main' | 'style-presets'>('main');
   const [typePickerOpen, setTypePickerOpen] = useState(false);
   const [countDraft, setCountDraft] = useState(String(config.questionCount));
+  const [countPulse, setCountPulse] = useState<{ key: number; dir: number }>({ key: 0, dir: 1 });
   const [navResetNotice, setNavResetNotice] = useState(false);
   const [apiFocusSignal, setApiFocusSignal] = useState(0);
   const [isDurationAutoSynced, setIsDurationAutoSynced] = useState<boolean>(() => {
@@ -341,6 +345,7 @@ export function ConfigPage({
   const handleAdjustCount = (delta: number) => {
     const next = Math.min(50, Math.max(1, config.questionCount + delta));
     setCountDraft(String(next));
+    setCountPulse((prev) => ({ key: prev.key + 1, dir: delta >= 0 ? 1 : -1 }));
     applyQuestionCountChange(next);
   };
 
@@ -385,31 +390,40 @@ export function ConfigPage({
           {/* Top Studio Header & Context Strip */}
           <div className="mb-4 flex flex-col gap-3.5 border-b border-zinc-200/80 pb-4 sm:mb-6 sm:border-0 sm:pb-0 lg:flex-row lg:items-end lg:justify-between dark:border-zinc-800/80">
             <div>
-              <button
+              <motion.button
+                whileHover={{ x: -2 }}
+                whileTap={{ scale: 0.96 }}
+                transition={SPRING_SNAPPY}
                 type="button"
                 onClick={onBack}
-                className="-ml-2 inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-2 py-1 text-xs font-medium text-zinc-500 transition-colors hover:bg-[var(--bg-surface)] hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-zinc-400 dark:hover:text-zinc-100"
+                className="group -ml-2 inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-2 py-1 text-xs font-medium text-zinc-500 transition-colors hover:bg-[var(--bg-surface)] hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-zinc-400 dark:hover:text-zinc-100"
               >
-                <ArrowLeft className="h-3.5 w-3.5" />
+                <ArrowLeft className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-x-0.5" />
                 <span>Kembali ke Materi</span>
-              </button>
+              </motion.button>
 
               <div className="mt-1 flex flex-wrap items-center gap-2.5">
                 <h1 className="font-display text-2xl font-bold tracking-tight text-zinc-950 sm:text-3xl dark:text-zinc-50">
                   Konfigurasi Kuis
                 </h1>
-                {isNonDefaultConfig && (
-                  <motion.button
-                    whileTap={{ scale: 0.95 }}
-                    transition={SPRING_SNAPPY}
-                    type="button"
-                    onClick={handleReset}
-                    className="inline-flex min-h-[30px] items-center gap-1 rounded-xl bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-zinc-600 transition-colors hover:bg-zinc-200/80 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-zinc-300 dark:hover:bg-zinc-800"
-                  >
-                    <RotateCcw className="h-3 w-3" />
-                    <span>Reset Default</span>
-                  </motion.button>
-                )}
+                <AnimatePresence>
+                  {isNonDefaultConfig && (
+                    <motion.button
+                      initial={{ opacity: 0, scale: 0.88 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.88 }}
+                      whileHover={{ scale: 1.03 }}
+                      whileTap={{ scale: 0.94 }}
+                      transition={SPRING_SNAPPY}
+                      type="button"
+                      onClick={handleReset}
+                      className="group inline-flex min-h-[30px] items-center gap-1 rounded-xl bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-zinc-600 transition-colors hover:bg-zinc-200/80 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                    >
+                      <RotateCcw className="h-3 w-3 transition-transform duration-300 group-hover:-rotate-90" />
+                      <span>Reset Default</span>
+                    </motion.button>
+                  )}
+                </AnimatePresence>
               </div>
               <p className="mt-1 text-xs text-zinc-500 sm:text-sm dark:text-zinc-400">
                 Sesuaikan format, tempo, dan tingkat tantangan sesi Anda.
@@ -542,7 +556,7 @@ export function ConfigPage({
 
                   <div className="flex shrink-0 items-center gap-3">
                     <div className="hidden opacity-95 transition-transform duration-200 group-hover:scale-105 sm:block">
-                      <QuizTypeMiniPreview type={config.quizType} />
+                      <QuizTypeMiniPreview type={config.quizType} animated />
                     </div>
 
                     <div className="flex items-center gap-1 rounded-xl bg-white px-2.5 py-2 text-xs font-semibold text-zinc-700 transition-colors group-hover:text-indigo-600 dark:bg-zinc-900 dark:text-zinc-200 dark:group-hover:text-indigo-400">
@@ -633,7 +647,9 @@ export function ConfigPage({
                         }`}
                       >
                         <div className="flex items-start gap-3">
-                          <div
+                          <motion.div
+                            animate={selected ? { scale: [0.92, 1.06, 1] } : { scale: 1 }}
+                            transition={SPRING_BOUNCY}
                             className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors ${
                               selected
                                 ? item.iconActive
@@ -641,14 +657,25 @@ export function ConfigPage({
                             }`}
                           >
                             <Icon className="h-4.5 w-4.5" />
-                          </div>
-                          <div className="min-w-0">
-                            <span
-                              id={`study-mode-${item.id}-label`}
-                              className="block font-display text-sm font-bold text-zinc-950 dark:text-zinc-50"
-                            >
-                              {item.label}
-                            </span>
+                          </motion.div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                id={`study-mode-${item.id}-label`}
+                                className="block font-display text-sm font-bold text-zinc-950 dark:text-zinc-50"
+                              >
+                                {item.label}
+                              </span>
+                              {selected && (
+                                <AnimatedCheckSvg
+                                  className={`h-4 w-4 shrink-0 ${
+                                    item.id === 'learning'
+                                      ? 'text-emerald-600 dark:text-emerald-400'
+                                      : 'text-indigo-600 dark:text-indigo-400'
+                                  }`}
+                                />
+                              )}
+                            </div>
                             <p
                               id={`study-mode-${item.id}-desc`}
                               className="mt-1 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400"
@@ -744,7 +771,17 @@ export function ConfigPage({
                       <Minus className="h-4 w-4" />
                     </motion.button>
 
-                    <div className="flex items-baseline justify-center gap-1.5">
+                    <motion.div
+                      key={`count-pop-${countPulse.key}`}
+                      initial={
+                        countPulse.key > 0
+                          ? { scale: 0.92, y: countPulse.dir >= 0 ? -4 : 4 }
+                          : false
+                      }
+                      animate={{ scale: 1, y: 0 }}
+                      transition={SPRING_BOUNCY}
+                      className="flex items-baseline justify-center gap-1.5"
+                    >
                       <input
                         type="text"
                         inputMode="numeric"
@@ -774,7 +811,7 @@ export function ConfigPage({
                       <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
                         soal
                       </span>
-                    </div>
+                    </motion.div>
 
                     <motion.button
                       whileTap={{ scale: 0.9 }}
@@ -798,7 +835,7 @@ export function ConfigPage({
                     </p>
                   )}
 
-                  {/* Quick Count Chips */}
+                  {/* Quick Count Chips with Sliding Active Pill */}
                   <div className="grid grid-cols-4 gap-1.5">
                     {QUESTION_COUNT_PRESETS.map((num) => {
                       const selected = config.questionCount === num && !countDraftError;
@@ -811,16 +848,25 @@ export function ConfigPage({
                           aria-pressed={selected}
                           aria-label={`${num} pertanyaan`}
                           onClick={() => {
+                            const dir = num >= config.questionCount ? 1 : -1;
                             setCountDraft(String(num));
+                            setCountPulse((prev) => ({ key: prev.key + 1, dir }));
                             applyQuestionCountChange(num);
                           }}
-                          className={`min-h-[36px] rounded-xl py-1.5 font-mono text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                          className={`relative isolate z-0 min-h-[36px] rounded-xl py-1.5 font-mono text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                             selected
-                              ? 'bg-indigo-600 text-white dark:bg-indigo-500'
+                              ? 'text-white'
                               : 'surface-control text-zinc-700 hover:bg-zinc-200/75 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800'
                           }`}
                         >
-                          {num}
+                          {selected && (
+                            <motion.span
+                              layoutId="question-count-chip-bg"
+                              transition={SPRING_SNAPPY}
+                              className="absolute inset-0 -z-10 rounded-xl bg-indigo-600 dark:bg-indigo-500"
+                            />
+                          )}
+                          <span>{num}</span>
                         </motion.button>
                       );
                     })}
@@ -1119,32 +1165,41 @@ export function ConfigPage({
             </motion.div>
 
             {/* RIGHT STICKY COLUMN */}
-            <div className="sm:space-y-4 lg:sticky lg:top-20 lg:col-span-5 lg:max-h-[calc(100dvh-5.75rem)] lg:overflow-y-auto lg:pb-1 lg:pr-0.5">
+            <motion.div
+              variants={STAGGER_CONTAINER}
+              initial="hidden"
+              animate="visible"
+              className="sm:space-y-4 lg:sticky lg:top-20 lg:col-span-5 lg:max-h-[calc(100dvh-5.75rem)] lg:overflow-y-auto lg:pb-1 lg:pr-0.5"
+            >
               {/* 1. AI Engine Pod */}
-              <ApiSettingsCard
-                apiKey={config.apiKey}
-                onApiKeyChange={(apiKey) => onConfigChange({ apiKey })}
-                onClearApiKey={onClearApiKey}
-                rememberKey={rememberKey}
-                onRememberKeyChange={onRememberKeyChange}
-                model={config.model}
-                onModelChange={(model) => onConfigChange({ model })}
-                effort={config.effort}
-                onEffortChange={(effort) => onConfigChange({ effort })}
-                focusSignal={apiFocusSignal}
-              />
+              <motion.div variants={STAGGER_ITEM}>
+                <ApiSettingsCard
+                  apiKey={config.apiKey}
+                  onApiKeyChange={(apiKey) => onConfigChange({ apiKey })}
+                  onClearApiKey={onClearApiKey}
+                  rememberKey={rememberKey}
+                  onRememberKeyChange={onRememberKeyChange}
+                  model={config.model}
+                  onModelChange={(model) => onConfigChange({ model })}
+                  effort={config.effort}
+                  onEffortChange={(effort) => onConfigChange({ effort })}
+                  focusSignal={apiFocusSignal}
+                />
+              </motion.div>
 
               {/* 2. Ringkasan Sesi & Telemetry */}
-              <section
+              <motion.section
+                variants={STAGGER_ITEM}
                 aria-labelledby="session-summary-heading"
                 className="surface-section relative overflow-hidden border-b-0 sm:p-0"
               >
+                <SpotlightSurface className="rounded-[inherit]">
                 <div
                   aria-hidden="true"
-                  className={`hidden h-1.5 w-full bg-gradient-to-r sm:block ${activeTypeVisual.accentBar}`}
+                  className={`progress-shimmer hidden h-1.5 w-full bg-gradient-to-r transition-all duration-500 sm:block ${activeTypeVisual.accentBar}`}
                 />
 
-                <div className="sm:p-5">
+                <div className="relative z-10 sm:p-5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <h2
@@ -1163,12 +1218,19 @@ export function ConfigPage({
                       )}
                     </div>
 
-                    <span
-                      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${telemetryTone.badge}`}
-                    >
-                      <Gauge className="h-3 w-3" />
-                      <span>{telemetry.intensityLabel}</span>
-                    </span>
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.span
+                        key={telemetry.intensityLabel}
+                        initial={{ opacity: 0, scale: 0.9 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.9 }}
+                        transition={SPRING_SNAPPY}
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${telemetryTone.badge}`}
+                      >
+                        <Gauge className="h-3 w-3" />
+                        <span>{telemetry.intensityLabel}</span>
+                      </motion.span>
+                    </AnimatePresence>
                   </div>
 
                   {/* 3-Column Live Telemetry */}
@@ -1182,8 +1244,14 @@ export function ConfigPage({
                         aria-label={`Intensitas ${telemetry.intensityLevel} dari 5 (${telemetry.intensityLabel})`}
                       >
                         {[1, 2, 3, 4, 5].map((bar) => (
-                          <span
+                          <motion.span
                             key={bar}
+                            initial={false}
+                            animate={{
+                              scaleY: bar <= telemetry.intensityLevel ? 1 : 0.72,
+                              opacity: bar <= telemetry.intensityLevel ? 1 : 0.4,
+                            }}
+                            transition={{ ...SPRING_BOUNCY, delay: bar * 0.025 }}
                             className={`h-2 flex-1 rounded-full transition-colors duration-300 ${
                               bar <= telemetry.intensityLevel
                                 ? telemetryTone.bar
@@ -1199,65 +1267,127 @@ export function ConfigPage({
                         <Clock className="h-3 w-3" />
                         <span>Tempo</span>
                       </span>
-                      <span className="mt-1.5 block truncate font-mono text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                        {telemetry.estimatedTimeText}
-                      </span>
+                      <AnimatePresence mode="wait" initial={false}>
+                        <motion.span
+                          key={telemetry.estimatedTimeText}
+                          initial={{ opacity: 0, y: 4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -4 }}
+                          transition={SPRING_SNAPPY}
+                          className="mt-1.5 block truncate font-mono text-xs font-bold text-zinc-900 dark:text-zinc-100"
+                        >
+                          {telemetry.estimatedTimeText}
+                        </motion.span>
+                      </AnimatePresence>
                     </div>
 
                     <div className="surface-control rounded-2xl p-2.5">
                       <span className="block text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
                         Bantuan
                       </span>
-                      <span className="mt-1.5 block truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                        {telemetry.assistLabel}
-                      </span>
+                      <AnimatePresence mode="wait" initial={false}>
+                        <motion.span
+                          key={telemetry.assistLabel}
+                          initial={{ opacity: 0, y: 4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -4 }}
+                          transition={SPRING_SNAPPY}
+                          className="mt-1.5 block truncate text-xs font-bold text-zinc-900 dark:text-zinc-100"
+                        >
+                          {telemetry.assistLabel}
+                        </motion.span>
+                      </AnimatePresence>
                     </div>
                   </div>
 
                   {/* Equipped Chips */}
                   <div className="mt-4 flex flex-wrap items-center gap-1.5 text-[11px]">
-                    <span className={`rounded-lg px-2.5 py-1 font-semibold ${activeTypeVisual.pill}`}>
+                    <motion.span
+                      layout
+                      transition={SPRING_SNAPPY}
+                      className={`rounded-lg px-2.5 py-1 font-semibold ${activeTypeVisual.pill}`}
+                    >
                       {activeTypeMeta.shortLabel}
-                    </span>
-                    <span className="surface-control rounded-lg px-2.5 py-1 font-mono font-semibold text-zinc-900 dark:text-zinc-100">
+                    </motion.span>
+                    <motion.span
+                      layout
+                      transition={SPRING_SNAPPY}
+                      className="surface-control rounded-lg px-2.5 py-1 font-mono font-semibold text-zinc-900 dark:text-zinc-100"
+                    >
                       <RollingNumber value={config.questionCount} /> soal
-                    </span>
-                    <span className="surface-control rounded-lg px-2.5 py-1 font-medium text-zinc-700 dark:text-zinc-300">
+                    </motion.span>
+                    <motion.span
+                      layout
+                      transition={SPRING_SNAPPY}
+                      className="surface-control rounded-lg px-2.5 py-1 font-medium text-zinc-700 dark:text-zinc-300"
+                    >
                       {config.studyMode === 'learning' ? 'Mode Belajar' : 'Mode Ujian'}
-                    </span>
-                    <span className="surface-control rounded-lg px-2.5 py-1 font-medium text-zinc-700 dark:text-zinc-300">
+                    </motion.span>
+                    <motion.span
+                      layout
+                      transition={SPRING_SNAPPY}
+                      className="surface-control rounded-lg px-2.5 py-1 font-medium text-zinc-700 dark:text-zinc-300"
+                    >
                       {config.difficulty !== null ? `Level ${config.difficulty}/9` : 'Adaptif'}
-                    </span>
-                    <span className="surface-control rounded-lg px-2.5 py-1 font-medium text-zinc-700 dark:text-zinc-300">
+                    </motion.span>
+                    <motion.span
+                      layout
+                      transition={SPRING_SNAPPY}
+                      className="surface-control rounded-lg px-2.5 py-1 font-medium text-zinc-700 dark:text-zinc-300"
+                    >
                       {durationSummaryText}
-                    </span>
-                    {config.navigationMode === 'sequential' && (
-                      <span className="rounded-lg bg-amber-50 px-2.5 py-1 font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
-                        Sekuensial
-                      </span>
-                    )}
-                    <span className="surface-control rounded-lg px-2.5 py-1 font-mono font-semibold uppercase text-zinc-700 dark:text-zinc-300">
+                    </motion.span>
+                    <AnimatePresence mode="popLayout" initial={false}>
+                      {config.navigationMode === 'sequential' && (
+                        <motion.span
+                          key="chip-sequential"
+                          layout
+                          initial={{ opacity: 0, scale: 0.85 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          exit={{ opacity: 0, scale: 0.85 }}
+                          transition={SPRING_SNAPPY}
+                          className="rounded-lg bg-amber-50 px-2.5 py-1 font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"
+                        >
+                          Sekuensial
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
+                    <motion.span
+                      layout
+                      transition={SPRING_SNAPPY}
+                      className="surface-control rounded-lg px-2.5 py-1 font-mono font-semibold uppercase text-zinc-700 dark:text-zinc-300"
+                    >
                       {config.language}
-                    </span>
-                    {activeCustomCount > 0 && (
-                      <span className="rounded-lg bg-violet-50 px-2.5 py-1 font-semibold text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
-                        +{activeCustomCount} Kustom
-                      </span>
-                    )}
+                    </motion.span>
+                    <AnimatePresence mode="popLayout" initial={false}>
+                      {activeCustomCount > 0 && (
+                        <motion.span
+                          key="chip-custom"
+                          layout
+                          initial={{ opacity: 0, scale: 0.85 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          exit={{ opacity: 0, scale: 0.85 }}
+                          transition={SPRING_SNAPPY}
+                          className="rounded-lg bg-violet-50 px-2.5 py-1 font-semibold text-violet-700 dark:bg-violet-500/15 dark:text-violet-300"
+                        >
+                          +{activeCustomCount} Kustom
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
                   </div>
 
                   {/* Desktop Launch CTA (Flat Shimmer) */}
                   <div className="mt-5 hidden lg:block">
                     <motion.button
-                      whileHover={canGenerate ? { scale: 1.015 } : undefined}
-                      whileTap={canGenerate ? { scale: 0.97 } : undefined}
+                      whileHover={canGenerate ? { scale: 1.018 } : undefined}
+                      whileTap={canGenerate ? { scale: 0.965 } : undefined}
                       transition={SPRING_SNAPPY}
                       type="button"
                       disabled={!canGenerate}
                       onClick={onGenerate}
-                      className="cta-shimmer flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-3.5 text-sm font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-45 dark:from-indigo-500 dark:to-violet-500"
+                      className="cta-shimmer group flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-3.5 text-sm font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-45 dark:from-indigo-500 dark:to-violet-500"
                     >
-                      <Sparkles className="h-4 w-4" />
+                      <Sparkles className="h-4 w-4 transition-transform duration-300 group-hover:rotate-12 group-hover:scale-110" />
                       <span>Mulai Kuis</span>
                       {canGenerate && (
                         <kbd className="ml-1 hidden rounded-md bg-white/15 px-1.5 py-0.5 font-mono text-[10px] font-medium text-white/90 xl:inline-block">
@@ -1277,8 +1407,9 @@ export function ConfigPage({
                     )}
                   </div>
                 </div>
-              </section>
-            </div>
+                </SpotlightSurface>
+              </motion.section>
+            </motion.div>
           </div>
 
           {/* Mobile & Tablet Sticky Launch Dock (Flat, Zero Shadow) */}

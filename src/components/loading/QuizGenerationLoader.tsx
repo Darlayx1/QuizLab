@@ -1,11 +1,13 @@
-import { motion } from 'framer-motion';
-import { Check, Cpu, FileUp, Layers, ShieldCheck, Sparkles } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Cpu, FileUp, Layers, ShieldCheck, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { getEffortLabel, getModelLabel } from '../../constants/models';
-import { PAGE_VARIANTS, SPRING_SMOOTH, SPRING_SNAPPY } from '../../constants/motion';
+import { PAGE_VARIANTS, SPRING_BOUNCY, SPRING_SMOOTH, SPRING_SNAPPY } from '../../constants/motion';
 import { getQuizTypeMeta } from '../../constants/presets';
 import { formatDurationClock } from '../../hooks/useQuizTimer';
 import type { GenerationProgress, QuizConfig } from '../../types/quiz';
+import { AnimatedCheckSvg } from '../ui/AnimatedIcons';
+import { RollingNumber } from '../ui/AnimatedNumber';
 
 interface QuizGenerationLoaderProps {
   progress: GenerationProgress;
@@ -121,19 +123,43 @@ export function QuizGenerationLoader({
             </defs>
           </motion.svg>
 
-          {[0, 1, 2].map((shard) => (
-            <motion.div
-              key={shard}
-              animate={{ y: [0, -6, 0], opacity: [0.45, 0.95, 0.45] }}
-              transition={{
-                duration: 2.2,
-                delay: shard * 0.55,
-                repeat: Infinity,
-                ease: 'easeInOut',
-              }}
-              style={{ transform: `rotate(${shard * 120 - 30}deg) translateY(-60px)` }}
-              className="surface-control absolute h-2.5 w-6 rounded-full ring-1 ring-indigo-300/60 dark:ring-indigo-500/35"
+          {/* Third subtle inner constellation ring */}
+          <motion.svg
+            viewBox="0 0 180 180"
+            className="absolute inset-0 h-full w-full"
+            animate={{ rotate: 360 }}
+            transition={{ duration: orbitDuration * 1.4, repeat: Infinity, ease: 'linear' }}
+          >
+            <circle
+              cx="90"
+              cy="90"
+              r="38"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1"
+              strokeDasharray="2 8"
+              className="text-indigo-400/50 dark:text-indigo-400/40"
             />
+          </motion.svg>
+
+          {/* Fixed Radial Orbital Shards (Separate outer positioning transform from inner Framer Motion y) */}
+          {[0, 1, 2].map((shard) => (
+            <div
+              key={shard}
+              style={{ transform: `rotate(${shard * 120 - 30}deg) translateY(-62px)` }}
+              className="pointer-events-none absolute left-1/2 top-1/2 -ml-3 -mt-1.25"
+            >
+              <motion.span
+                animate={{ y: [0, -5, 0], opacity: [0.45, 0.95, 0.45], scale: [0.95, 1.08, 0.95] }}
+                transition={{
+                  duration: 2.2,
+                  delay: shard * 0.55,
+                  repeat: Infinity,
+                  ease: 'easeInOut',
+                }}
+                className="surface-control block h-2.5 w-6 rounded-full ring-1 ring-indigo-300/65 dark:ring-indigo-500/40"
+              />
+            </div>
           ))}
 
           <motion.div
@@ -186,20 +212,20 @@ export function QuizGenerationLoader({
                   Progres Streaming Soal
                 </span>
                 <span className="font-mono font-semibold text-indigo-600 dark:text-indigo-300">
-                  {generatedCount}/{targetCount} ({streamPercent}%)
+                  <RollingNumber value={generatedCount} />/{targetCount} ({streamPercent}%)
                 </span>
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-indigo-100 dark:bg-indigo-950">
                 <motion.div
                   animate={{ width: `${streamPercent}%` }}
                   transition={SPRING_SMOOTH}
-                  className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500"
+                  className="progress-shimmer h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500"
                 />
               </div>
             </div>
           )}
 
-        {/* Live 4-Stage Pipeline Tracker */}
+        {/* Live 4-Stage Pipeline Tracker with Sliding Highlight */}
         <div className="mt-6 space-y-2">
           {PIPELINE_STEPS.map((stepItem, idx) => {
             const Icon = stepItem.icon;
@@ -209,14 +235,21 @@ export function QuizGenerationLoader({
             return (
               <div
                 key={stepItem.id}
-                className={`flex items-center gap-3 rounded-2xl px-3.5 py-2.5 transition-all duration-300 ${
+                className={`relative isolate z-0 flex items-center gap-3 rounded-2xl px-3.5 py-2.5 transition-opacity duration-300 ${
                   isCurrent
-                    ? 'bg-indigo-50/90 dark:bg-indigo-500/15'
+                    ? ''
                     : isCompleted
                       ? 'surface-control'
                       : 'opacity-45'
                 }`}
               >
+                {isCurrent && (
+                  <motion.span
+                    layoutId="gen-active-stage-bg"
+                    transition={SPRING_SMOOTH}
+                    className="absolute inset-0 -z-10 rounded-2xl bg-indigo-50/95 ring-1 ring-indigo-500/20 dark:bg-indigo-500/15 dark:ring-indigo-400/25"
+                  />
+                )}
                 <div
                   className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl transition-colors ${
                     isCompleted
@@ -226,7 +259,28 @@ export function QuizGenerationLoader({
                         : 'bg-zinc-200/80 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500'
                   }`}
                 >
-                  {isCompleted ? <Check className="h-3.5 w-3.5" /> : <Icon className="h-3.5 w-3.5" />}
+                  <AnimatePresence mode="wait" initial={false}>
+                    {isCompleted ? (
+                      <motion.span
+                        key="done"
+                        initial={{ scale: 0.5, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        transition={SPRING_BOUNCY}
+                      >
+                        <AnimatedCheckSvg className="h-3.5 w-3.5" strokeWidth={2.8} />
+                      </motion.span>
+                    ) : (
+                      <motion.span
+                        key="icon"
+                        initial={{ scale: 0.85, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        exit={{ scale: 0.7, opacity: 0 }}
+                        transition={SPRING_SNAPPY}
+                      >
+                        <Icon className="h-3.5 w-3.5" />
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
                 </div>
 
                 <span

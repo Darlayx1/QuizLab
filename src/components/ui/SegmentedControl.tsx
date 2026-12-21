@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 import { useRef } from 'react';
-import { SPRING_SNAPPY } from '../../constants/motion';
+import { SPRING_MICRO, SPRING_SNAPPY } from '../../constants/motion';
 
 export interface SegmentedOption<T extends string> {
   value: T;
@@ -67,11 +67,13 @@ export function SegmentedControl<T extends string>({
       {options.map((opt, index) => {
         const isSelected = opt.value === value;
         return (
-          <button
+          <motion.button
             key={opt.value}
             ref={(el) => {
               buttonRefs.current[index] = el;
             }}
+            whileTap={isSelected ? undefined : { scale: 0.96 }}
+            transition={SPRING_MICRO}
             type="button"
             role="radio"
             aria-checked={isSelected}
@@ -98,7 +100,7 @@ export function SegmentedControl<T extends string>({
               <motion.span
                 layoutId={layoutId}
                 transition={SPRING_SNAPPY}
-                className="absolute inset-0 -z-10 rounded-lg bg-white dark:bg-zinc-800"
+                className="absolute inset-0 -z-10 rounded-lg bg-white ring-1 ring-black/[0.04] dark:bg-zinc-800 dark:ring-white/[0.06]"
               />
             )}
             <span className={fullWidth ? 'truncate' : 'truncate sm:overflow-visible sm:text-clip'}>
@@ -106,7 +108,7 @@ export function SegmentedControl<T extends string>({
             </span>
             {opt.badge && (
               <span
-                className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
+                className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold transition-colors ${
                   isSelected
                     ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300'
                     : 'bg-zinc-200/80 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
@@ -115,7 +117,7 @@ export function SegmentedControl<T extends string>({
                 {opt.badge}
               </span>
             )}
-          </button>
+          </motion.button>
         );
       })}
     </div>

@@ -1,10 +1,11 @@
-import { motion } from 'framer-motion';
-import { Award, Check, FileSearch, Scale } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Award, FileSearch, Scale } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { getEffortLabel, getModelLabel } from '../../constants/models';
-import { PAGE_VARIANTS, SPRING_SNAPPY } from '../../constants/motion';
+import { PAGE_VARIANTS, SPRING_BOUNCY, SPRING_SMOOTH, SPRING_SNAPPY } from '../../constants/motion';
 import { formatDurationClock } from '../../hooks/useQuizTimer';
 import type { EvaluationProgress, QuizConfig } from '../../types/quiz';
+import { AnimatedCheckSvg } from '../ui/AnimatedIcons';
 
 interface QuizEvaluationLoaderProps {
   progress: EvaluationProgress;
@@ -85,12 +86,15 @@ export function QuizEvaluationLoader({
             ))}
           </div>
 
+          {/* Fixed Full-Card-Height Optical Laser Scanner Beam */}
           <motion.div
-            animate={{ y: ['-10%', '115%', '-10%'] }}
-            transition={{ duration: 3.0, repeat: Infinity, ease: 'easeInOut' }}
-            className="pointer-events-none absolute inset-x-0 top-0 h-10 bg-gradient-to-b from-indigo-500/0 via-indigo-500/18 to-indigo-500/0"
+            animate={{ top: ['4%', '96%', '4%'] }}
+            transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }}
+            className="pointer-events-none absolute inset-x-0 -translate-y-1/2"
           >
-            <div className="mx-auto mt-5 h-[2px] w-full bg-gradient-to-r from-transparent via-indigo-500 to-transparent" />
+            <div className="h-10 bg-gradient-to-b from-indigo-500/0 via-emerald-500/20 to-indigo-500/0">
+              <div className="mx-auto translate-y-5 h-[2px] w-full bg-gradient-to-r from-transparent via-emerald-500 to-transparent" />
+            </div>
           </motion.div>
         </div>
 
@@ -117,7 +121,7 @@ export function QuizEvaluationLoader({
           )}
         </div>
 
-        {/* 3-Stage Rubric Calibration Progress */}
+        {/* 3-Stage Rubric Calibration Progress with Sliding Highlight */}
         <div className="mt-7 space-y-2">
           {EVAL_STEPS.map((stepItem, idx) => {
             const Icon = stepItem.icon;
@@ -127,16 +131,23 @@ export function QuizEvaluationLoader({
             return (
               <div
                 key={stepItem.id}
-                className={`flex items-center gap-3 rounded-2xl px-3.5 py-2.5 transition-all duration-300 ${
+                className={`relative isolate z-0 flex items-center gap-3 rounded-2xl px-3.5 py-2.5 transition-opacity duration-300 ${
                   isCurrent
-                    ? 'bg-emerald-50/85 dark:bg-emerald-500/15'
+                    ? ''
                     : isCompleted
                       ? 'surface-control'
                       : 'opacity-45'
                 }`}
               >
+                {isCurrent && (
+                  <motion.span
+                    layoutId="eval-active-stage-bg"
+                    transition={SPRING_SMOOTH}
+                    className="absolute inset-0 -z-10 rounded-2xl bg-emerald-50/90 ring-1 ring-emerald-500/20 dark:bg-emerald-500/15 dark:ring-emerald-400/25"
+                  />
+                )}
                 <div
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl ${
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl transition-colors ${
                     isCompleted
                       ? 'bg-emerald-500 text-white'
                       : isCurrent
@@ -144,7 +155,28 @@ export function QuizEvaluationLoader({
                         : 'bg-zinc-200/80 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500'
                   }`}
                 >
-                  {isCompleted ? <Check className="h-3.5 w-3.5" /> : <Icon className="h-3.5 w-3.5" />}
+                  <AnimatePresence mode="wait" initial={false}>
+                    {isCompleted ? (
+                      <motion.span
+                        key="done"
+                        initial={{ scale: 0.5, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        transition={SPRING_BOUNCY}
+                      >
+                        <AnimatedCheckSvg className="h-3.5 w-3.5" strokeWidth={2.8} />
+                      </motion.span>
+                    ) : (
+                      <motion.span
+                        key="icon"
+                        initial={{ scale: 0.85, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        exit={{ scale: 0.7, opacity: 0 }}
+                        transition={SPRING_SNAPPY}
+                      >
+                        <Icon className="h-3.5 w-3.5" />
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
                 </div>
                 <span
                   className={`flex-1 text-xs font-medium sm:text-sm ${
@@ -157,6 +189,19 @@ export function QuizEvaluationLoader({
                 >
                   {stepItem.label}
                 </span>
+
+                {isCurrent && (
+                  <span className="flex gap-1">
+                    {[0, 1, 2].map((dot) => (
+                      <motion.span
+                        key={dot}
+                        animate={{ opacity: [0.25, 1, 0.25], scale: [0.85, 1.15, 0.85] }}
+                        transition={{ duration: 1.1, delay: dot * 0.2, repeat: Infinity }}
+                        className="h-1.5 w-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400"
+                      />
+                    ))}
+                  </span>
+                )}
               </div>
             );
           })}

@@ -1,6 +1,5 @@
-import { AnimatePresence, MotionConfig } from 'framer-motion';
-import { Loader2 } from 'lucide-react';
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { IntakePage } from './components/intake/IntakePage';
 import { AppHeader } from './components/layout/AppHeader';
 import { QuizEvaluationLoader } from './components/loading/QuizEvaluationLoader';
@@ -18,7 +17,7 @@ import {
   generateRemedialQuizWithAI,
   prepareQuizSession,
 } from './services/geminiClient';
-import { gradeQuizSubmission } from './services/gradingService';
+import { getScorePredicate, gradeQuizSubmission } from './services/gradingService';
 import {
   clearAllQuizHistory,
   clearActiveSession,
@@ -45,27 +44,49 @@ import type {
   UserAnswerValue,
 } from './types/quiz';
 
-// Route-level code splitting to keep initial bundle lightweight
-const ConfigPage = lazy(() =>
-  import('./components/config/ConfigPage').then((m) => ({ default: m.ConfigPage }))
-);
+// Route-level code splitting with smart prefetch loaders to avoid transition flashes
+const loadConfigPage = () => import('./components/config/ConfigPage');
+const loadQuizTakingPage = () => import('./components/quiz/QuizTakingPage');
+const loadResultPage = () => import('./components/results/ResultPage');
+const loadHistoryModal = () => import('./components/history/HistoryModal');
+
+const ConfigPage = lazy(() => loadConfigPage().then((m) => ({ default: m.ConfigPage })));
 const QuizTakingPage = lazy(() =>
-  import('./components/quiz/QuizTakingPage').then((m) => ({ default: m.QuizTakingPage }))
+  loadQuizTakingPage().then((m) => ({ default: m.QuizTakingPage }))
 );
-const ResultPage = lazy(() =>
-  import('./components/results/ResultPage').then((m) => ({ default: m.ResultPage }))
-);
-const HistoryModal = lazy(() =>
-  import('./components/history/HistoryModal').then((m) => ({ default: m.HistoryModal }))
-);
+const ResultPage = lazy(() => loadResultPage().then((m) => ({ default: m.ResultPage })));
+const HistoryModal = lazy(() => loadHistoryModal().then((m) => ({ default: m.HistoryModal })));
+
+const STEP_RANK: Record<AppStep, number> = {
+  intake: 0,
+  config: 1,
+  generating: 2,
+  taking: 3,
+  evaluating: 4,
+  results: 5,
+};
 
 function RouteLoadingFallback() {
   return (
-    <div className="flex min-h-[50dvh] items-center justify-center">
-      <div className="inline-flex items-center gap-2 rounded-2xl bg-[var(--bg-surface)] px-4 py-2.5 text-xs font-medium text-zinc-600 dark:text-zinc-300">
-        <Loader2 className="h-4 w-4 animate-spin text-indigo-500" />
+    <div className="flex min-h-[52dvh] items-center justify-center">
+      <motion.div
+        initial={{ opacity: 0, scale: 0.94 }}
+        animate={{ opacity: 1, scale: 1 }}
+        className="inline-flex items-center gap-3 rounded-2xl bg-[var(--bg-surface)] px-4 py-3 text-xs font-medium text-zinc-600 dark:text-zinc-300"
+      >
+        <motion.span
+          animate={{ scale: [1, 1.12, 1], opacity: [0.7, 1, 0.7] }}
+          transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }}
+          className="flex h-7 w-7 items-center justify-center rounded-xl bg-zinc-950 text-white dark:bg-white dark:text-zinc-950"
+        >
+          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none">
+            <circle cx="11" cy="11" r="6" stroke="currentColor" strokeWidth="2.3" />
+            <path d="M15.4 15.4L20 20" stroke="#6366F1" strokeWidth="2.4" strokeLinecap="round" />
+            <circle cx="11" cy="11" r="2" fill="#6366F1" />
+          </svg>
+        </motion.span>
         <span>Memuat tampilan...</span>
-      </div>
+      </motion.div>
     </div>
   );
 }
@@ -130,6 +151,40 @@ export default function App() {
     loadQuizHistory()
   );
   const [headerTimerSlot, setHeaderTimerSlot] = useState<HTMLDivElement | null>(null);
+  const [takingTimerUrgency, setTakingTimerUrgency] = useState<'normal' | 'warning' | 'critical'>(
+    'normal'
+  );
+
+  const prevStepRef = useRef<AppStep>(step);
+  const stepDirectionRef = useRef<number>(1);
+  if (prevStepRef.current !== step) {
+    stepDirectionRef.current = STEP_RANK[step] >= STEP_RANK[prevStepRef.current] ? 1 : -1;
+    prevStepRef.current = step;
+  }
+
+  // Smart prefetch of next likely lazy route chunks for seamless zero-flash transitions
+  useEffect(() => {
+    if (step === 'intake' && (topic.trim() || materialContext.trim() || materials.length > 0)) {
+      void loadConfigPage();
+    } else if (step === 'generating') {
+      void loadQuizTakingPage();
+    } else if (step === 'evaluating') {
+      void loadResultPage();
+    } else if (step === 'taking' && quiz && currentIndex >= Math.max(0, quiz.questions.length - 2)) {
+      void loadResultPage();
+    }
+  }, [step, topic, materialContext, materials.length, quiz, currentIndex]);
+
+  useEffect(() => {
+    if (step !== 'taking') {
+      setTakingTimerUrgency('normal');
+    }
+  }, [step]);
+
+  const activeResultScoreTone = useMemo(() => {
+    if (step !== 'results' || !result) return null;
+    return getScorePredicate(result.finalScore, result.quiz.language).tone;
+  }, [step, result]);
 
   const [generationProgress, setGenerationProgress] = useState<GenerationProgress>({
     stage: 'preparing',
@@ -729,6 +784,8 @@ export default function App() {
           quizType={config.quizType}
           difficulty={config.difficulty}
           studyMode={config.studyMode}
+          resultScoreTone={activeResultScoreTone}
+          timerUrgency={takingTimerUrgency}
         />
 
         <AppHeader
@@ -743,13 +800,16 @@ export default function App() {
           }}
           historyCount={historyEntries.length}
           onOpenHistory={() => setHistoryOpen(true)}
+          onPreloadHistory={() => {
+            void loadHistoryModal();
+          }}
           timerSlotRef={setHeaderTimerSlot}
         />
 
         <main className="flex-1">
           <ErrorBoundary onResetSession={handleNewQuiz}>
             <Suspense fallback={<RouteLoadingFallback />}>
-              <AnimatePresence mode="wait">
+              <AnimatePresence mode="wait" custom={stepDirectionRef.current}>
                 {step === 'intake' && (
                   <IntakePage
                     key="step-intake"
@@ -828,6 +888,7 @@ export default function App() {
                     onAnswerChange={handleAnswerChange}
                     onSubmitQuiz={handleSubmitQuiz}
                     onAbortQuiz={handleAbortQuiz}
+                    onUrgencyChange={setTakingTimerUrgency}
                     headerTimerSlot={headerTimerSlot}
                   />
                 )}

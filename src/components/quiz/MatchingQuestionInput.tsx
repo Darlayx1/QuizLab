@@ -1,9 +1,10 @@
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Link2, RotateCcw, Unlink } from 'lucide-react';
-import { useState } from 'react';
-import { SPRING_SNAPPY } from '../../constants/motion';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { EASE_PREMIUM, SPRING_BOUNCY, SPRING_SNAPPY } from '../../constants/motion';
 import { getQuizUiText } from '../../constants/quizLabels';
 import type { MatchingAnswerMap, MatchingPair, QuizLanguage } from '../../types/quiz';
+import { RollingNumber } from '../ui/AnimatedNumber';
 import { MarkdownContent } from '../ui/MarkdownContent';
 
 interface MatchingQuestionInputProps {
@@ -31,6 +32,24 @@ const PAIR_SURFACE_COLORS = [
   'bg-sky-50/90 ring-1 ring-sky-400/50 dark:bg-sky-500/15 dark:ring-sky-500/45',
 ] as const;
 
+const PAIR_STROKE_COLORS = [
+  '#6366F1',
+  '#10B981',
+  '#F59E0B',
+  '#F43F5E',
+  '#0EA5E9',
+] as const;
+
+interface ConnectorLine {
+  leftIdx: number;
+  rightIdx: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  color: string;
+}
+
 export function MatchingQuestionInput({
   pairs,
   rightOrder,
@@ -41,6 +60,12 @@ export function MatchingQuestionInput({
 }: MatchingQuestionInputProps) {
   const ui = getQuizUiText(language);
   const [selectedLeft, setSelectedLeft] = useState<number | null>(null);
+  const [hoveredLeft, setHoveredLeft] = useState<number | null>(null);
+  const [lines, setLines] = useState<ConnectorLine[]>([]);
+
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const leftCardRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const rightCardRefs = useRef<Record<number, HTMLButtonElement | null>>({});
 
   const currentMap: MatchingAnswerMap = value ?? {};
   const displayRightIndices =
@@ -54,6 +79,69 @@ export function MatchingQuestionInput({
     }
     return null;
   };
+
+  // Recompute live SVG Bezier anchor geometry on desktop 2-column layout
+  const recomputeLines = useCallback(() => {
+    const container = gridRef.current;
+    if (!container) {
+      setLines([]);
+      return;
+    }
+
+    const containerRect = container.getBoundingClientRect();
+    if (containerRect.width < 520) {
+      setLines([]);
+      return;
+    }
+
+    const nextLines: ConnectorLine[] = [];
+    for (const [leftKey, rightIdx] of Object.entries(currentMap)) {
+      const leftIdx = Number(leftKey);
+      const leftEl = leftCardRefs.current[leftIdx];
+      const rightEl = rightCardRefs.current[rightIdx];
+      if (!leftEl || !rightEl) continue;
+
+      const lRect = leftEl.getBoundingClientRect();
+      const rRect = rightEl.getBoundingClientRect();
+      // Only draw connectors when side-by-side (2 columns)
+      if (rRect.left <= lRect.right - 4) continue;
+
+      nextLines.push({
+        leftIdx,
+        rightIdx,
+        x1: lRect.right - containerRect.left,
+        y1: lRect.top + lRect.height / 2 - containerRect.top,
+        x2: rRect.left - containerRect.left,
+        y2: rRect.top + rRect.height / 2 - containerRect.top,
+        color: PAIR_STROKE_COLORS[leftIdx % PAIR_STROKE_COLORS.length],
+      });
+    }
+
+    setLines(nextLines);
+  }, [currentMap]);
+
+  useLayoutEffect(() => {
+    recomputeLines();
+  }, [recomputeLines, pairs.length, rightOrder]);
+
+  useEffect(() => {
+    const container = gridRef.current;
+    if (!container) return;
+
+    const handleResize = () => recomputeLines();
+    window.addEventListener('resize', handleResize);
+
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(handleResize);
+      observer.observe(container);
+    }
+
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      observer?.disconnect();
+    };
+  }, [recomputeLines]);
 
   const handleLeftClick = (leftIdx: number) => {
     if (disabled) return;
@@ -96,6 +184,8 @@ export function MatchingQuestionInput({
     onChange({});
   };
 
+  const activeFocusLeft = hoveredLeft ?? selectedLeft;
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -104,24 +194,90 @@ export function MatchingQuestionInput({
         </p>
         <div className="flex items-center gap-2">
           <span className="font-mono text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
-            {pairedCount}/{pairs.length}
+            <RollingNumber value={pairedCount} />/{pairs.length}
           </span>
-          {!disabled && pairedCount > 0 && (
-            <button
-              type="button"
-              onClick={handleResetAll}
-              className="surface-control inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-zinc-500 transition-colors hover:bg-zinc-200/75 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800"
-            >
-              <RotateCcw className="h-3 w-3" />
-              {ui.matchingClearAll}
-            </button>
-          )}
+          <AnimatePresence>
+            {!disabled && pairedCount > 0 && (
+              <motion.button
+                initial={{ opacity: 0, scale: 0.85 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.85 }}
+                whileTap={{ scale: 0.93 }}
+                transition={SPRING_SNAPPY}
+                type="button"
+                onClick={handleResetAll}
+                className="surface-control inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-zinc-500 transition-colors hover:bg-zinc-200/75 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800"
+              >
+                <RotateCcw className="h-3 w-3" />
+                {ui.matchingClearAll}
+              </motion.button>
+            )}
+          </AnimatePresence>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div
+        ref={gridRef}
+        className="relative grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-10"
+      >
+        {/* Live Animated SVG Bezier Connector Layer (Desktop 2-Column) */}
+        {lines.length > 0 && (
+          <svg
+            aria-hidden="true"
+            data-testid="matching-svg-connectors"
+            className="pointer-events-none absolute inset-0 z-0 hidden h-full w-full overflow-visible md:block"
+          >
+            {lines.map((line) => {
+              const span = Math.max(24, (line.x2 - line.x1) * 0.52);
+              const d = `M ${line.x1} ${line.y1} C ${line.x1 + span} ${line.y1}, ${line.x2 - span} ${line.y2}, ${line.x2} ${line.y2}`;
+              const isHighlighted = activeFocusLeft === line.leftIdx;
+              const isDimmed = activeFocusLeft !== null && activeFocusLeft !== line.leftIdx;
+
+              return (
+                <g key={`${line.leftIdx}-${line.rightIdx}`}>
+                  <motion.path
+                    d={d}
+                    fill="none"
+                    stroke={line.color}
+                    strokeLinecap="round"
+                    initial={{ pathLength: 0, opacity: 0 }}
+                    animate={{
+                      pathLength: 1,
+                      opacity: isDimmed ? 0.22 : isHighlighted ? 0.95 : 0.65,
+                      strokeWidth: isHighlighted ? 2.8 : 2,
+                    }}
+                    transition={{
+                      pathLength: { duration: 0.36, ease: EASE_PREMIUM },
+                      opacity: { duration: 0.2 },
+                      strokeWidth: { duration: 0.2 },
+                    }}
+                  />
+                  <motion.circle
+                    cx={line.x1}
+                    cy={line.y1}
+                    r={isHighlighted ? 4 : 3}
+                    fill={line.color}
+                    initial={{ scale: 0 }}
+                    animate={{ scale: 1, opacity: isDimmed ? 0.25 : 0.95 }}
+                    transition={SPRING_BOUNCY}
+                  />
+                  <motion.circle
+                    cx={line.x2}
+                    cy={line.y2}
+                    r={isHighlighted ? 4 : 3}
+                    fill={line.color}
+                    initial={{ scale: 0 }}
+                    animate={{ scale: 1, opacity: isDimmed ? 0.25 : 0.95 }}
+                    transition={SPRING_BOUNCY}
+                  />
+                </g>
+              );
+            })}
+          </svg>
+        )}
+
         {/* Left Column */}
-        <div className="space-y-2">
+        <div className="relative z-10 space-y-2">
           <span className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
             {ui.matchingLeftTitle}
           </span>
@@ -135,8 +291,14 @@ export function MatchingQuestionInput({
             return (
               <motion.div
                 key={`left-${leftIdx}`}
-                whileTap={disabled ? undefined : { scale: 0.99 }}
+                ref={(el) => {
+                  leftCardRefs.current[leftIdx] = el;
+                }}
+                whileHover={disabled ? undefined : { scale: 1.008 }}
+                whileTap={disabled ? undefined : { scale: 0.985 }}
                 transition={SPRING_SNAPPY}
+                onMouseEnter={() => isPaired && setHoveredLeft(leftIdx)}
+                onMouseLeave={() => setHoveredLeft((prev) => (prev === leftIdx ? null : prev))}
                 className={`flex items-start gap-2.5 rounded-2xl p-3 transition-colors ${
                   isSelected
                     ? 'bg-indigo-50 ring-2 ring-indigo-500/45 dark:bg-indigo-500/15'
@@ -151,29 +313,34 @@ export function MatchingQuestionInput({
                   onClick={() => handleLeftClick(leftIdx)}
                   className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
                 >
-                  <span
-                    className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg font-mono text-[11px] font-bold ${
+                  <motion.span
+                    animate={isPaired || isSelected ? { scale: [0.85, 1.08, 1] } : { scale: 1 }}
+                    transition={SPRING_BOUNCY}
+                    className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg font-mono text-[11px] font-bold transition-colors ${
                       isPaired || isSelected
                         ? badgeColor
                         : 'bg-[var(--bg-surface)] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
                     }`}
                   >
                     {leftIdx + 1}
-                  </span>
+                  </motion.span>
                   <div className="min-w-0 flex-1 text-sm text-zinc-800 dark:text-zinc-200">
                     <MarkdownContent content={pair.left} />
                   </div>
                 </button>
 
                 {isPaired && !disabled && (
-                  <button
+                  <motion.button
+                    whileHover={{ scale: 1.12 }}
+                    whileTap={{ scale: 0.88 }}
+                    transition={SPRING_SNAPPY}
                     type="button"
                     onClick={() => handleUnpairLeft(leftIdx)}
                     aria-label={`Lepas pasangan item ${leftIdx + 1}`}
                     className="mt-0.5 shrink-0 rounded-lg p-1 text-zinc-400 transition-colors hover:bg-white/80 hover:text-rose-500 dark:hover:bg-zinc-800"
                   >
                     <Unlink className="h-3.5 w-3.5" />
-                  </button>
+                  </motion.button>
                 )}
               </motion.div>
             );
@@ -181,7 +348,7 @@ export function MatchingQuestionInput({
         </div>
 
         {/* Right Column */}
-        <div className="space-y-2">
+        <div className="relative z-10 space-y-2">
           <span className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
             {ui.matchingRightTitle}
           </span>
@@ -202,8 +369,16 @@ export function MatchingQuestionInput({
             return (
               <motion.button
                 key={`right-${rightIdx}`}
-                whileTap={disabled ? undefined : { scale: 0.99 }}
+                ref={(el) => {
+                  rightCardRefs.current[rightIdx] = el;
+                }}
+                whileHover={disabled ? undefined : { scale: 1.008 }}
+                whileTap={disabled ? undefined : { scale: 0.985 }}
                 transition={SPRING_SNAPPY}
+                onMouseEnter={() => isPaired && setHoveredLeft(pairedLeft)}
+                onMouseLeave={() =>
+                  setHoveredLeft((prev) => (prev === pairedLeft ? null : prev))
+                }
                 type="button"
                 disabled={disabled}
                 onClick={() => handleRightClick(rightIdx)}
@@ -215,19 +390,32 @@ export function MatchingQuestionInput({
                       : 'surface-control hover:bg-zinc-200/65 dark:hover:bg-zinc-800/80'
                 }`}
               >
-                <span
-                  className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg font-mono text-[11px] font-bold ${
+                <motion.span
+                  key={isPaired ? `paired-${pairedLeft}` : `unpaired-${visualIdx}`}
+                  initial={isPaired ? { scale: 0.6 } : false}
+                  animate={{ scale: 1 }}
+                  transition={SPRING_BOUNCY}
+                  className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg font-mono text-[11px] font-bold transition-colors ${
                     isPaired
                       ? badgeColor
                       : 'bg-[var(--bg-surface)] text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500'
                   }`}
                 >
                   {isPaired ? pairedLeft + 1 : String.fromCharCode(65 + visualIdx)}
-                </span>
+                </motion.span>
                 <div className="min-w-0 flex-1 text-sm text-zinc-800 dark:text-zinc-200">
                   <MarkdownContent content={pair.right} />
                 </div>
-                {isPaired && <Link2 className="mt-1 h-3.5 w-3.5 shrink-0 text-zinc-400" />}
+                {isPaired && (
+                  <motion.span
+                    initial={{ scale: 0, rotate: -20 }}
+                    animate={{ scale: 1, rotate: 0 }}
+                    transition={SPRING_BOUNCY}
+                    className="mt-1 shrink-0"
+                  >
+                    <Link2 className="h-3.5 w-3.5 text-zinc-400" />
+                  </motion.span>
+                )}
               </motion.button>
             );
           })}

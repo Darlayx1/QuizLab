@@ -149,7 +149,7 @@ export function DurationSelector({
   const [secondsDraft, setSecondsDraft] = useState(formatSecondsAsClock(effectiveSeconds));
   const [isEditingSeconds, setIsEditingSeconds] = useState(false);
   const [autoSeqNotice, setAutoSeqNotice] = useState(false);
-  const [pulseKey, setPulseKey] = useState(0);
+  const [pulseState, setPulseState] = useState<{ key: number; dir: number }>({ key: 0, dir: 1 });
 
   // Keep drafts synchronized when updated via smart defaults, steppers, or reset
   useEffect(() => {
@@ -170,7 +170,8 @@ export function DurationSelector({
     }
   }, [isUnlimited, activeScope, autoSeqNotice]);
 
-  const triggerPulse = () => setPulseKey((k) => k + 1);
+  const triggerPulse = (dir: number = 1) =>
+    setPulseState((prev) => ({ key: prev.key + 1, dir }));
 
   const handleToggleUnlimited = (checked: boolean) => {
     if (checked) {
@@ -243,7 +244,7 @@ export function DurationSelector({
       Math.max(MIN_TOTAL_DURATION_MINUTES, base + delta)
     );
     setMinutesDraft(String(next));
-    triggerPulse();
+    triggerPulse(delta >= 0 ? 1 : -1);
     onChange(
       {
         durationScope: 'total',
@@ -262,7 +263,7 @@ export function DurationSelector({
     );
     setIsEditingSeconds(false);
     setSecondsDraft(formatSecondsAsClock(next));
-    triggerPulse();
+    triggerPulse(delta >= 0 ? 1 : -1);
     onChange(
       {
         navigationMode: 'sequential',
@@ -324,13 +325,39 @@ export function DurationSelector({
                   : 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300'
             }`}
           >
-            {isUnlimited ? (
-              <Clock className="h-4.5 w-4.5" />
-            ) : activeScope === 'per_question' ? (
-              <Zap className="h-4.5 w-4.5" />
-            ) : (
-              <Timer className="h-4.5 w-4.5" />
-            )}
+            <AnimatePresence mode="wait" initial={false}>
+              {isUnlimited ? (
+                <motion.span
+                  key="dur-clock"
+                  initial={{ scale: 0.7, rotate: -12, opacity: 0 }}
+                  animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                  exit={{ scale: 0.7, opacity: 0 }}
+                  transition={SPRING_SNAPPY}
+                >
+                  <Clock className="h-4.5 w-4.5" />
+                </motion.span>
+              ) : activeScope === 'per_question' ? (
+                <motion.span
+                  key="dur-zap"
+                  initial={{ scale: 0.7, rotate: -14, opacity: 0 }}
+                  animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                  exit={{ scale: 0.7, opacity: 0 }}
+                  transition={SPRING_SNAPPY}
+                >
+                  <Zap className="h-4.5 w-4.5" />
+                </motion.span>
+              ) : (
+                <motion.span
+                  key="dur-timer"
+                  initial={{ scale: 0.7, rotate: 12, opacity: 0 }}
+                  animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                  exit={{ scale: 0.7, opacity: 0 }}
+                  transition={SPRING_SNAPPY}
+                >
+                  <Timer className="h-4.5 w-4.5" />
+                </motion.span>
+              )}
+            </AnimatePresence>
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -527,9 +554,9 @@ export function DurationSelector({
                     {/* Editable Center Output */}
                     <div className="flex min-w-0 flex-1 flex-col items-center">
                       <motion.div
-                        key={`total-pop-${pulseKey}`}
-                        initial={{ scale: 0.94 }}
-                        animate={{ scale: 1 }}
+                        key={`total-pop-${pulseState.key}`}
+                        initial={{ scale: 0.93, y: pulseState.dir >= 0 ? -5 : 5 }}
+                        animate={{ scale: 1, y: 0 }}
                         transition={SPRING_BOUNCY}
                         className="flex items-baseline justify-center gap-1"
                       >
@@ -693,9 +720,9 @@ export function DurationSelector({
                     {/* Editable Center Output (mm:ss or custom seconds) */}
                     <div className="flex min-w-0 flex-1 flex-col items-center">
                       <motion.div
-                        key={`perq-pop-${pulseKey}`}
-                        initial={{ scale: 0.94 }}
-                        animate={{ scale: 1 }}
+                        key={`perq-pop-${pulseState.key}`}
+                        initial={{ scale: 0.93, y: pulseState.dir >= 0 ? -5 : 5 }}
+                        animate={{ scale: 1, y: 0 }}
                         transition={SPRING_BOUNCY}
                         className="flex items-baseline justify-center gap-1"
                       >
@@ -820,15 +847,24 @@ export function DurationSelector({
                 <span className="text-zinc-500 dark:text-zinc-400">
                   Klik angka tengah untuk ubah kustom · Ritme tempo
                 </span>
-                <span className={`rounded-full px-2 py-0.5 font-semibold ${pace.badgeClass}`}>
-                  {pace.label}
-                </span>
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.span
+                    key={pace.label}
+                    initial={{ opacity: 0, y: 4, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -4, scale: 0.95 }}
+                    transition={SPRING_SNAPPY}
+                    className={`rounded-full px-2 py-0.5 font-semibold ${pace.badgeClass}`}
+                  >
+                    {pace.label}
+                  </motion.span>
+                </AnimatePresence>
               </div>
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200/80 dark:bg-zinc-800">
                 <motion.div
                   animate={{ width: `${pace.pct}%` }}
                   transition={SPRING_BOUNCY}
-                  className={`h-full rounded-full ${pace.barClass}`}
+                  className={`progress-shimmer h-full rounded-full transition-colors duration-300 ${pace.barClass}`}
                 />
               </div>
             </div>

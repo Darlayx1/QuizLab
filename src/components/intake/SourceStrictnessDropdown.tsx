@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, ChevronDown, Layers, Lock, Sparkles } from 'lucide-react';
+import { ChevronDown, Layers, Lock, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { SPRING_SNAPPY } from '../../constants/motion';
 import {
@@ -7,6 +7,7 @@ import {
   getSourceStrictnessMeta,
 } from '../../constants/presets';
 import type { SourceStrictness } from '../../types/quiz';
+import { AnimatedCheckSvg } from '../ui/AnimatedIcons';
 
 interface SourceStrictnessDropdownProps {
   value: SourceStrictness;
@@ -130,8 +131,19 @@ export function SourceStrictnessDropdown({
         title={`Cakupan penggunaan: ${activeMeta.label}`}
         className={`inline-flex h-10 max-w-[152px] items-center gap-1.5 rounded-xl px-3 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:max-w-none sm:text-xs ${activeAccent.triggerActive}`}
       >
-        <ActiveIcon className={`h-3.5 w-3.5 shrink-0 ${activeAccent.iconColor}`} />
-        <span className="truncate">{activeMeta.shortLabel}</span>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.span
+            key={value}
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={SPRING_SNAPPY}
+            className="inline-flex min-w-0 items-center gap-1.5"
+          >
+            <ActiveIcon className={`h-3.5 w-3.5 shrink-0 ${activeAccent.iconColor}`} />
+            <span className="truncate">{activeMeta.shortLabel}</span>
+          </motion.span>
+        </AnimatePresence>
         <ChevronDown
           className={`h-3.5 w-3.5 shrink-0 opacity-70 transition-transform duration-200 ${
             open ? 'rotate-180' : ''
@@ -161,11 +173,15 @@ export function SourceStrictnessDropdown({
                 const Icon = accent.icon;
 
                 return (
-                  <button
+                  <motion.button
                     key={opt.id}
                     ref={(el) => {
                       optionRefs.current[idx] = el;
                     }}
+                    initial={{ opacity: 0, x: -6 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ ...SPRING_SNAPPY, delay: idx * 0.025 }}
+                    whileTap={{ scale: 0.985 }}
                     type="button"
                     role="option"
                     aria-selected={selected}
@@ -175,12 +191,19 @@ export function SourceStrictnessDropdown({
                       triggerRef.current?.focus();
                     }}
                     onKeyDown={(e) => handleOptionKeyDown(e, idx)}
-                    className={`flex w-full items-start gap-2.5 rounded-xl p-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                    className={`relative z-0 flex w-full items-start gap-2.5 rounded-xl p-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                       selected
-                        ? 'bg-[var(--bg-surface)] dark:bg-zinc-800/85'
+                        ? ''
                         : 'hover:bg-zinc-50 dark:hover:bg-zinc-800/50'
                     }`}
                   >
+                    {selected && (
+                      <motion.span
+                        layoutId="strictness-active-bg"
+                        transition={SPRING_SNAPPY}
+                        className="absolute inset-0 -z-10 rounded-xl bg-[var(--bg-surface)] dark:bg-zinc-800/85"
+                      />
+                    )}
                     <span
                       className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${accent.iconBox}`}
                     >
@@ -193,14 +216,14 @@ export function SourceStrictnessDropdown({
                           {opt.label}
                         </span>
                         {selected && (
-                          <Check className={`h-3.5 w-3.5 shrink-0 ${accent.checkColor}`} />
+                          <AnimatedCheckSvg className={`h-3.5 w-3.5 shrink-0 ${accent.checkColor}`} />
                         )}
                       </div>
                       <p className="mt-0.5 text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
                         {opt.description}
                       </p>
                     </div>
-                  </button>
+                  </motion.button>
                 );
               })}
             </div>

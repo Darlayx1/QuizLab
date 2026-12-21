@@ -1,9 +1,10 @@
-import { AnimatePresence, motion, type PanInfo } from 'framer-motion';
+import { AnimatePresence, motion, type PanInfo, useMotionValue, useTransform } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Flame, Gauge, Sparkles } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { DIFFICULTY_LEVELS, getDifficultyProfile } from '../../constants/difficulty';
 import { SLIDE_HORIZONTAL, SPRING_BOUNCY, SPRING_SNAPPY } from '../../constants/motion';
 import type { DifficultyLevel } from '../../types/quiz';
+import { OdometerNumber } from '../ui/AnimatedNumber';
 
 interface DifficultySelectorProps {
   value: DifficultyLevel | null;
@@ -93,6 +94,8 @@ export function DifficultySelector({ value, onChange }: DifficultySelectorProps)
   const visual = value !== null ? getLevelVisual(value) : null;
   const [direction, setDirection] = useState(1);
   const dotRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const dragX = useMotionValue(0);
+  const cardRotate = useTransform(dragX, [-120, 0, 120], [-2.5, 0, 2.5]);
 
   const selectLevel = (nextLevel: DifficultyLevel) => {
     if (value !== null) {
@@ -161,11 +164,33 @@ export function DifficultySelector({ value, onChange }: DifficultySelectorProps)
                 : 'bg-white text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
             }`}
           >
-            {value !== null && value >= 7 ? (
-              <Flame className="h-4.5 w-4.5" />
-            ) : (
-              <Gauge className="h-4.5 w-4.5" />
-            )}
+            <AnimatePresence mode="wait" initial={false}>
+              {value !== null && value >= 7 ? (
+                <motion.span
+                  key="icon-flame"
+                  initial={{ scale: 0.65, rotate: -14, opacity: 0 }}
+                  animate={{ scale: [1, 1.1, 1], rotate: 0, opacity: 1 }}
+                  exit={{ scale: 0.65, opacity: 0 }}
+                  transition={{
+                    scale: { duration: 1.8, repeat: Infinity, ease: 'easeInOut' },
+                    rotate: SPRING_SNAPPY,
+                    opacity: { duration: 0.16 },
+                  }}
+                >
+                  <Flame className="h-4.5 w-4.5" />
+                </motion.span>
+              ) : (
+                <motion.span
+                  key="icon-gauge"
+                  initial={{ scale: 0.65, rotate: 14, opacity: 0 }}
+                  animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                  exit={{ scale: 0.65, opacity: 0 }}
+                  transition={SPRING_SNAPPY}
+                >
+                  <Gauge className="h-4.5 w-4.5" />
+                </motion.span>
+              )}
+            </AnimatePresence>
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -196,27 +221,27 @@ export function DifficultySelector({ value, onChange }: DifficultySelectorProps)
           </div>
         </div>
 
-        {/* Clean Flat Toggle Switch */}
-        <button
+        {/* Clean Flat Toggle Switch (Flex-aligned layout spring — zero translate-x conflict) */}
+        <motion.button
+          whileTap={{ scale: 0.94 }}
+          transition={SPRING_SNAPPY}
           type="button"
           role="switch"
           aria-checked={isEnabled}
           aria-label="Aktifkan kalibrasi tingkat kesulitan"
           onClick={handleToggle}
-          className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900 ${
+          className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900 ${
             isEnabled
-              ? 'bg-indigo-600 dark:bg-indigo-500'
-              : 'bg-zinc-300/80 dark:bg-zinc-700'
+              ? 'justify-end bg-indigo-600 dark:bg-indigo-500'
+              : 'justify-start bg-zinc-300/80 dark:bg-zinc-700'
           }`}
         >
           <motion.span
             layout
             transition={SPRING_BOUNCY}
-            className={`inline-block h-5 w-5 rounded-full bg-white ${
-              isEnabled ? 'translate-x-6' : 'translate-x-1'
-            }`}
+            className="block h-5 w-5 rounded-full bg-white"
           />
-        </button>
+        </motion.button>
       </div>
 
       <AnimatePresence initial={false}>
@@ -258,6 +283,7 @@ export function DifficultySelector({ value, onChange }: DifficultySelectorProps)
                       drag="x"
                       dragConstraints={{ left: 0, right: 0 }}
                       dragElastic={0.18}
+                      style={{ x: dragX, rotate: cardRotate }}
                       onDragEnd={handleDragEnd}
                       className={`surface-control cursor-grab rounded-2xl p-4 active:cursor-grabbing ${visual.softTint}`}
                     >
@@ -266,7 +292,7 @@ export function DifficultySelector({ value, onChange }: DifficultySelectorProps)
                           <span
                             className={`font-mono text-lg font-extrabold tracking-tight ${visual.accentText}`}
                           >
-                            L{activeProfile.level}
+                            L<OdometerNumber value={activeProfile.level} direction={direction} />
                           </span>
                           <span className="font-display text-sm font-bold text-zinc-950 sm:text-base dark:text-zinc-50">
                             {activeProfile.label}
@@ -381,7 +407,7 @@ export function DifficultySelector({ value, onChange }: DifficultySelectorProps)
                 <div className="flex w-full max-w-xs items-center justify-between text-[10px] font-medium text-zinc-400 dark:text-zinc-500">
                   <span>L1 · Pengenalan</span>
                   <span className="font-mono font-semibold text-zinc-600 dark:text-zinc-300">
-                    {value} / 9
+                    <OdometerNumber value={value} direction={direction} /> / 9
                   </span>
                   <span>L9 · Grandmaster</span>
                 </div>

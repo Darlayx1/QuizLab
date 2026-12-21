@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import {
   MODAL_OVERLAY_VARIANTS,
   MODAL_WINDOW_VARIANTS,
+  SPRING_BOUNCY,
   SPRING_SNAPPY,
 } from '../../constants/motion';
 
@@ -62,17 +63,23 @@ export function ConfirmModal({
             exit="exit"
             className="relative z-10 w-full max-w-md rounded-3xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900"
           >
-            <button
+            <motion.button
               type="button"
+              whileHover={{ scale: 1.08, rotate: 90 }}
+              whileTap={{ scale: 0.9 }}
+              transition={SPRING_SNAPPY}
               onClick={onCancel}
               aria-label="Tutup dialog"
               className="absolute right-4 top-4 rounded-xl p-1.5 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
             >
               <X className="h-4 w-4" />
-            </button>
+            </motion.button>
 
             <div className="flex items-start gap-3.5">
-              <div
+              <motion.div
+                initial={{ scale: 0.72, rotate: -10, opacity: 0 }}
+                animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                transition={{ ...SPRING_BOUNCY, delay: 0.04 }}
                 className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
                   tone === 'danger'
                     ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400'
@@ -80,7 +87,7 @@ export function ConfirmModal({
                 }`}
               >
                 <AlertTriangle className="h-5 w-5" />
-              </div>
+              </motion.div>
 
               <div className="min-w-0 pr-5">
                 <h3 className="font-display text-base font-bold text-zinc-950 dark:text-zinc-50">
@@ -94,7 +101,8 @@ export function ConfirmModal({
 
             <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <motion.button
-                whileTap={{ scale: 0.97 }}
+                whileHover={{ scale: 1.015 }}
+                whileTap={{ scale: 0.96 }}
                 transition={SPRING_SNAPPY}
                 type="button"
                 onClick={onCancel}
@@ -103,11 +111,12 @@ export function ConfirmModal({
                 {cancelLabel}
               </motion.button>
               <motion.button
-                whileTap={{ scale: 0.97 }}
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.96 }}
                 transition={SPRING_SNAPPY}
                 type="button"
                 onClick={onConfirm}
-                className={`rounded-2xl px-4 py-2.5 text-sm font-semibold text-white transition-colors ${
+                className={`cta-shimmer rounded-2xl px-4 py-2.5 text-sm font-semibold text-white transition-colors ${
                   tone === 'danger'
                     ? 'bg-rose-600 hover:bg-rose-700'
                     : 'bg-zinc-950 hover:bg-zinc-800 dark:bg-indigo-500 dark:hover:bg-indigo-400'

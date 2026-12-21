@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 import { Check, Flag, Lock } from 'lucide-react';
-import { SPRING_SNAPPY } from '../../constants/motion';
+import { SPRING_BOUNCY, SPRING_SNAPPY } from '../../constants/motion';
 import type { NavigationMode, QuizQuestion, UserAnswerMap } from '../../types/quiz';
 
 interface QuestionNavGridProps {
@@ -42,8 +42,7 @@ export function QuestionNavGrid({
             'bg-white text-zinc-600 hover:bg-zinc-200/70 hover:text-zinc-950 dark:bg-zinc-950/75 dark:text-zinc-400 dark:hover:bg-zinc-800';
 
           if (isCurrent) {
-            cellStyle =
-              'bg-indigo-600 text-white ring-2 ring-indigo-500/25 dark:bg-indigo-500';
+            cellStyle = 'text-white';
           } else if (isSequentialPassed) {
             cellStyle = answered
               ? 'bg-emerald-100/90 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
@@ -62,15 +61,24 @@ export function QuestionNavGrid({
           return (
             <motion.button
               key={q.id}
-              whileTap={isSequentialLocked ? undefined : { scale: 0.92 }}
+              whileHover={isSequentialLocked || isCurrent ? undefined : { scale: 1.06 }}
+              whileTap={isSequentialLocked ? undefined : { scale: 0.9 }}
               transition={SPRING_SNAPPY}
               type="button"
               disabled={isSequentialLocked}
               onClick={() => onSelectIndex(idx)}
               aria-label={`Soal ${idx + 1}${isCurrent ? ' (sedang dikerjakan)' : answered ? ' (terjawab)' : ''}`}
               aria-current={isCurrent ? 'step' : undefined}
-              className={`relative flex h-10 items-center justify-center rounded-xl font-mono text-xs font-semibold transition-colors disabled:cursor-not-allowed ${cellStyle}`}
+              className={`relative isolate z-0 flex h-10 items-center justify-center rounded-xl font-mono text-xs font-semibold transition-colors disabled:cursor-not-allowed ${cellStyle}`}
             >
+              {isCurrent && (
+                <motion.span
+                  layoutId="quiz-nav-active-cell"
+                  transition={SPRING_SNAPPY}
+                  className="absolute inset-0 -z-10 rounded-xl bg-indigo-600 ring-2 ring-indigo-500/25 dark:bg-indigo-500"
+                />
+              )}
+
               {isSequentialLocked && !isSequentialPassed ? (
                 <span className="flex items-center gap-0.5 opacity-65">
                   <span>{idx + 1}</span>
@@ -80,10 +88,24 @@ export function QuestionNavGrid({
               )}
 
               {!isCurrent && flagged && navigationMode === 'free' && (
-                <Flag className="absolute right-1 top-1 h-2.5 w-2.5 fill-amber-500 text-amber-500" />
+                <motion.span
+                  initial={{ scale: 0, rotate: -18 }}
+                  animate={{ scale: 1, rotate: 0 }}
+                  transition={SPRING_BOUNCY}
+                  className="absolute right-1 top-1"
+                >
+                  <Flag className="h-2.5 w-2.5 fill-amber-500 text-amber-500" />
+                </motion.span>
               )}
               {isSequentialPassed && answered && (
-                <Check className="absolute right-1 top-1 h-2.5 w-2.5" />
+                <motion.span
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  transition={SPRING_BOUNCY}
+                  className="absolute right-1 top-1"
+                >
+                  <Check className="h-2.5 w-2.5" />
+                </motion.span>
               )}
               {isSequentialLocked && !isSequentialPassed && (
                 <Lock className="absolute right-1 top-1 h-2.5 w-2.5 opacity-55" />

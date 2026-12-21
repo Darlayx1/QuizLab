@@ -11,6 +11,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import { EASE_PREMIUM } from '../../constants/motion';
 import { OPTION_LETTERS, supportsPartialStatus } from '../../constants/presets';
 import { getQuizUiText } from '../../constants/quizLabels';
 import { isMatchingAnswerMap } from '../../services/gradingService';
@@ -94,14 +95,20 @@ export function QuestionReviewCard({
     evaluation.feedback.trim().length > 0;
   const hasRubric = Boolean(question.gradingRubric && question.gradingRubric.length > 0);
   const explanationPanelId = `review-explanation-panel-${question.id}`;
+  const supportsInView = typeof IntersectionObserver !== 'undefined';
 
   return (
-    <article
+    <motion.article
       id={`review-q-${question.id}`}
       tabIndex={-1}
+      initial={{ opacity: 0, y: 12 }}
+      animate={supportsInView ? undefined : { opacity: 1, y: 0 }}
+      whileInView={supportsInView ? { opacity: 1, y: 0 } : undefined}
+      viewport={supportsInView ? { once: true, amount: 0.05 } : undefined}
+      transition={{ duration: 0.3, ease: EASE_PREMIUM }}
       className={`surface-section scroll-mt-32 overflow-hidden transition-colors duration-300 focus:outline-none sm:p-0 ${
         isHighlighted
-          ? 'ring-2 ring-indigo-500/40 dark:ring-indigo-400/40'
+          ? 'animate-sonar-highlight ring-2 ring-indigo-500/45 dark:ring-indigo-400/45'
           : ''
       }`}
     >
@@ -580,6 +587,6 @@ export function QuestionReviewCard({
           </AnimatePresence>
         </div>
       </div>
-    </article>
+    </motion.article>
   );
 }

@@ -3,6 +3,7 @@ import { CheckCircle2, XCircle } from 'lucide-react';
 import { SPRING_SMOOTH, SPRING_SNAPPY } from '../../constants/motion';
 import type { NavigationMode, QuizQuestion, UserAnswerMap } from '../../types/quiz';
 import { RollingNumber } from '../ui/AnimatedNumber';
+import { SpotlightSurface } from '../ui/SpotlightSurface';
 import { QuestionNavGrid } from './QuestionNavGrid';
 import { QuizTimerBadge } from './QuizTimerBadge';
 
@@ -41,12 +42,10 @@ export function DesktopNavSidebar({
     questions.length > 0 ? Math.round((answeredCount / questions.length) * 100) : 0;
 
   return (
-    <aside
-      aria-label="Daftar nomor soal"
-      className="surface-card sticky top-20 flex flex-col gap-4 p-5"
-    >
+    <aside aria-label="Daftar nomor soal" className="sticky top-20">
+      <SpotlightSurface className="surface-card flex flex-col gap-4 p-5">
       {/* Timer Header */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="relative z-10 flex items-center justify-between gap-2">
         <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
           Navigasi Soal
         </span>
@@ -72,7 +71,11 @@ export function DesktopNavSidebar({
           <motion.div
             animate={{ width: `${progressPct}%` }}
             transition={SPRING_SMOOTH}
-            className="h-full rounded-full bg-indigo-600 dark:bg-indigo-500"
+            className={`progress-shimmer h-full rounded-full transition-colors duration-300 ${
+              progressPct === 100
+                ? 'bg-emerald-500 dark:bg-emerald-400'
+                : 'bg-indigo-600 dark:bg-indigo-500'
+            }`}
           />
         </div>
       </div>
@@ -120,6 +123,7 @@ export function DesktopNavSidebar({
           </motion.button>
         )}
       </div>
+      </SpotlightSurface>
     </aside>
   );
 }

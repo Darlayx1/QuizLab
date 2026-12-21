@@ -1,7 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertTriangle,
-  CheckCircle2,
   ChevronDown,
   Cpu,
   ExternalLink,
@@ -17,9 +16,10 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { AI_EFFORT_LEVELS, AI_MODELS, getEffortLabel, getModelLabel } from '../../constants/models';
-import { SPRING_SNAPPY } from '../../constants/motion';
+import { ERROR_SHAKE_ANIMATE, SPRING_BOUNCY, SPRING_SNAPPY } from '../../constants/motion';
 import { testGeminiApiKey } from '../../services/geminiClient';
 import type { AIEffortLevel, AIModelId } from '../../types/quiz';
+import { AnimatedCheckSvg } from '../ui/AnimatedIcons';
 import { SegmentedControl } from '../ui/SegmentedControl';
 
 interface ApiSettingsCardProps {
@@ -290,14 +290,38 @@ export function ApiSettingsCard({
                       spellCheck={false}
                       className="surface-control h-[42px] w-full rounded-xl pl-3.5 pr-11 font-mono text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/35 sm:text-sm dark:text-zinc-100"
                     />
-                    <button
+                    <motion.button
+                      whileTap={{ scale: 0.9 }}
+                      transition={SPRING_SNAPPY}
                       type="button"
                       onClick={() => setShowKey((prev) => !prev)}
                       aria-label={showKey ? 'Sembunyikan API Key' : 'Tampilkan API Key'}
                       className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-zinc-200/70 hover:text-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
                     >
-                      {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </button>
+                      <AnimatePresence mode="wait" initial={false}>
+                        {showKey ? (
+                          <motion.span
+                            key="eye-off"
+                            initial={{ opacity: 0, scale: 0.7 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.7 }}
+                            transition={SPRING_SNAPPY}
+                          >
+                            <EyeOff className="h-4 w-4" />
+                          </motion.span>
+                        ) : (
+                          <motion.span
+                            key="eye-on"
+                            initial={{ opacity: 0, scale: 0.7 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.7 }}
+                            transition={SPRING_SNAPPY}
+                          >
+                            <Eye className="h-4 w-4" />
+                          </motion.span>
+                        )}
+                      </AnimatePresence>
+                    </motion.button>
                   </div>
 
                   <motion.button
@@ -317,23 +341,38 @@ export function ApiSettingsCard({
                   </motion.button>
                 </div>
 
-                {undoKeySnapshot && !hasKey && (
-                  <div
-                    role="status"
-                    aria-live="polite"
-                    className="surface-control flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs text-zinc-600 dark:text-zinc-300"
-                  >
-                    <span>API Key telah dihapus.</span>
-                    <button
-                      type="button"
-                      onClick={handleUndoClear}
-                      className="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-indigo-400"
+                <AnimatePresence initial={false}>
+                  {undoKeySnapshot && !hasKey && (
+                    <motion.div
+                      key="undo-api-key"
+                      role="status"
+                      aria-live="polite"
+                      initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                      transition={SPRING_SNAPPY}
+                      className="surface-control relative flex items-center justify-between gap-2 overflow-hidden rounded-xl px-3 py-2 text-xs text-zinc-600 dark:text-zinc-300"
                     >
-                      <RotateCcw className="h-3 w-3" />
-                      <span>Urungkan</span>
-                    </button>
-                  </div>
-                )}
+                      <span>API Key telah dihapus.</span>
+                      <button
+                        type="button"
+                        onClick={handleUndoClear}
+                        className="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-indigo-400"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        <span>Urungkan</span>
+                      </button>
+                      <motion.span
+                        aria-hidden="true"
+                        initial={{ scaleX: 1 }}
+                        animate={{ scaleX: 0 }}
+                        transition={{ duration: 6.5, ease: 'linear' }}
+                        style={{ transformOrigin: 'left' }}
+                        className="absolute inset-x-0 bottom-0 h-[2px] bg-indigo-500/60"
+                      />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
 
                 {hasKeyFormatHint && testState.status === 'idle' && (
                   <p className="flex items-center gap-1.5 text-[11px] text-amber-600 dark:text-amber-400">
@@ -342,26 +381,39 @@ export function ApiSettingsCard({
                   </p>
                 )}
 
-                {testState.status === 'ok' && (
-                  <div
-                    role="status"
-                    aria-live="polite"
-                    className="flex items-start gap-2 rounded-xl bg-emerald-50/85 px-3 py-2 text-xs text-emerald-800 dark:bg-emerald-500/12 dark:text-emerald-300"
-                  >
-                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
-                    <span>{testState.message}</span>
-                  </div>
-                )}
-                {testState.status === 'error' && (
-                  <div
-                    role="alert"
-                    aria-live="assertive"
-                    className="flex items-start gap-2 rounded-xl bg-rose-50/85 px-3 py-2 text-xs text-rose-700 dark:bg-rose-500/12 dark:text-rose-300"
-                  >
-                    <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-500" />
-                    <span>{testState.message}</span>
-                  </div>
-                )}
+                <AnimatePresence mode="wait" initial={false}>
+                  {testState.status === 'ok' && (
+                    <motion.div
+                      key="test-ok"
+                      role="status"
+                      aria-live="polite"
+                      initial={{ opacity: 0, y: -4, scale: 0.97 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={SPRING_SNAPPY}
+                      className="flex items-start gap-2 rounded-xl bg-emerald-50/85 px-3 py-2 text-xs text-emerald-800 dark:bg-emerald-500/12 dark:text-emerald-300"
+                    >
+                      <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white">
+                        <AnimatedCheckSvg className="h-2.5 w-2.5" strokeWidth={3} />
+                      </span>
+                      <span>{testState.message}</span>
+                    </motion.div>
+                  )}
+                  {testState.status === 'error' && (
+                    <motion.div
+                      key="test-error"
+                      role="alert"
+                      aria-live="assertive"
+                      initial={{ opacity: 0, y: -4 }}
+                      animate={{ ...ERROR_SHAKE_ANIMATE, opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      className="flex items-start gap-2 rounded-xl bg-rose-50/85 px-3 py-2 text-xs text-rose-700 dark:bg-rose-500/12 dark:text-rose-300"
+                    >
+                      <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-500" />
+                      <span>{testState.message}</span>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                   <label className="inline-flex min-h-[32px] cursor-pointer items-center gap-2 rounded-lg text-xs text-zinc-600 dark:text-zinc-400">
@@ -399,11 +451,14 @@ export function ApiSettingsCard({
                   {AI_MODELS.map((item, idx) => {
                     const selected = model === item.id;
                     return (
-                      <button
+                      <motion.button
                         key={item.id}
                         ref={(el) => {
                           modelRefs.current[idx] = el;
                         }}
+                        whileHover={{ scale: 1.008 }}
+                        whileTap={{ scale: 0.985 }}
+                        transition={SPRING_SNAPPY}
                         type="button"
                         role="radio"
                         aria-checked={selected}
@@ -447,11 +502,19 @@ export function ApiSettingsCard({
                               : 'border-zinc-300 dark:border-zinc-600'
                           }`}
                         >
-                          {selected && (
-                            <span className="h-1.5 w-1.5 rounded-full bg-white dark:bg-zinc-950" />
-                          )}
+                          <AnimatePresence>
+                            {selected && (
+                              <motion.span
+                                initial={{ scale: 0 }}
+                                animate={{ scale: 1 }}
+                                exit={{ scale: 0 }}
+                                transition={SPRING_BOUNCY}
+                                className="h-1.5 w-1.5 rounded-full bg-white dark:bg-zinc-950"
+                              />
+                            )}
+                          </AnimatePresence>
                         </span>
-                      </button>
+                      </motion.button>
                     );
                   })}
                 </div>

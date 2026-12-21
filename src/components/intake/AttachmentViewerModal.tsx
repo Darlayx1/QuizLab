@@ -17,14 +17,15 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { MODAL_OVERLAY_VARIANTS, MODAL_WINDOW_VARIANTS } from '../../constants/motion';
+import { EASE_PREMIUM, SPRING_SNAPPY } from '../../constants/motion';
+import { useDeviceProfile } from '../../hooks/useDeviceProfile';
 import {
   MAX_EXTRACTED_CHARS,
   formatFileSize,
   getCategoryLabel,
 } from '../../services/fileProcessor';
 import type { MaterialCategory, UploadedMaterial } from '../../types/quiz';
+import { SwipeableSheet } from '../ui/SwipeableSheet';
 
 interface AttachmentViewerModalProps {
   material: UploadedMaterial | null;
@@ -92,6 +93,7 @@ export function AttachmentViewerModal({
 }: AttachmentViewerModalProps) {
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const device = useDeviceProfile();
 
   // Create on-demand object URL for video/audio/pdf when modal opens; revoke on close
   useEffect(() => {
@@ -158,35 +160,18 @@ export function AttachmentViewerModal({
   const isMonospaceDoc =
     material?.category === 'code' || material?.category === 'spreadsheet';
 
-  const modalNode = (
-    <AnimatePresence>
+  return (
+    <SwipeableSheet
+      open={Boolean(material && visual)}
+      mode={device.isMobile ? 'sheet' : 'modal'}
+      onClose={onClose}
+      ariaLabelledBy="attachment-viewer-title"
+      backdropClassName="bg-zinc-950/50 backdrop-blur-sm"
+      panelClassName="flex max-h-[88dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl border border-zinc-200 bg-white sm:rounded-3xl dark:border-zinc-800 dark:bg-zinc-900"
+    >
       {material && visual && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="attachment-viewer-title"
-          className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
-        >
-          <motion.div
-            variants={MODAL_OVERLAY_VARIANTS}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-            onClick={onClose}
-            className="fixed inset-0 bg-zinc-950/50 backdrop-blur-sm"
-          />
-
-          <motion.div
-            variants={MODAL_WINDOW_VARIANTS}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-            className="relative z-10 flex max-h-[88dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl border border-zinc-200 bg-white sm:rounded-3xl dark:border-zinc-800 dark:bg-zinc-900"
-          >
-            {/* Mobile grab bar */}
-            <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-zinc-300 sm:hidden dark:bg-zinc-700" />
-
-            {/* Header */}
+        <>
+          {/* Header */}
             <div className="flex items-center justify-between gap-3 border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
               <div className="flex min-w-0 items-center gap-3">
                 <span
@@ -223,7 +208,9 @@ export function AttachmentViewerModal({
 
               <div className="flex shrink-0 items-center gap-1.5">
                 {objectUrl && (
-                  <a
+                  <motion.a
+                    whileTap={{ scale: 0.95 }}
+                    transition={SPRING_SNAPPY}
                     href={objectUrl}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -231,31 +218,56 @@ export function AttachmentViewerModal({
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                     <span className="hidden sm:inline">Buka</span>
-                  </a>
+                  </motion.a>
                 )}
 
                 {material.extractedText && (
-                  <button
+                  <motion.button
+                    whileTap={{ scale: 0.94 }}
+                    transition={SPRING_SNAPPY}
                     type="button"
                     onClick={handleCopyText}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--bg-surface)] px-2.5 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-200/80 hover:text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                    className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                      copied
+                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                        : 'bg-[var(--bg-surface)] text-zinc-700 hover:bg-zinc-200/80 hover:text-indigo-600 dark:text-zinc-300 dark:hover:bg-zinc-800'
+                    }`}
                   >
-                    {copied ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 text-emerald-500" />
-                        <span className="hidden sm:inline">Tersalin</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5" />
-                        <span className="hidden sm:inline">Salin</span>
-                      </>
-                    )}
-                  </button>
+                    <AnimatePresence mode="wait" initial={false}>
+                      {copied ? (
+                        <motion.span
+                          key="copied"
+                          initial={{ scale: 0.7, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          exit={{ scale: 0.7, opacity: 0 }}
+                          transition={SPRING_SNAPPY}
+                          className="inline-flex items-center gap-1.5"
+                        >
+                          <Check className="h-3.5 w-3.5 text-emerald-500" />
+                          <span className="hidden sm:inline">Tersalin</span>
+                        </motion.span>
+                      ) : (
+                        <motion.span
+                          key="copy"
+                          initial={{ scale: 0.7, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          exit={{ scale: 0.7, opacity: 0 }}
+                          transition={SPRING_SNAPPY}
+                          className="inline-flex items-center gap-1.5"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                          <span className="hidden sm:inline">Salin</span>
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
+                  </motion.button>
                 )}
 
                 {onRemove && (
-                  <button
+                  <motion.button
+                    whileHover={{ scale: 1.06 }}
+                    whileTap={{ scale: 0.92 }}
+                    transition={SPRING_SNAPPY}
                     type="button"
                     onClick={() => {
                       onRemove(material.id);
@@ -265,17 +277,20 @@ export function AttachmentViewerModal({
                     className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--bg-surface)] text-zinc-500 transition-colors hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 dark:hover:bg-rose-500/15 dark:hover:text-rose-400"
                   >
                     <Trash2 className="h-4 w-4" />
-                  </button>
+                  </motion.button>
                 )}
 
-                <button
+                <motion.button
+                  whileHover={{ scale: 1.06, rotate: 90 }}
+                  whileTap={{ scale: 0.92 }}
+                  transition={SPRING_SNAPPY}
                   type="button"
                   onClick={onClose}
                   aria-label="Tutup pratinjau lampiran"
                   className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--bg-surface)] text-zinc-500 transition-colors hover:bg-zinc-200/80 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                 >
                   <X className="h-4 w-4" />
-                </button>
+                </motion.button>
               </div>
             </div>
 
@@ -308,7 +323,10 @@ export function AttachmentViewerModal({
 
               {material.status === 'ready' && material.category === 'image' && objectUrl && (
                 <div className="flex items-center justify-center">
-                  <img
+                  <motion.img
+                    initial={{ opacity: 0, scale: 0.96 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ duration: 0.28, ease: EASE_PREMIUM }}
                     src={objectUrl}
                     alt={material.name}
                     className="max-h-[66dvh] w-auto rounded-2xl object-contain"
@@ -329,8 +347,42 @@ export function AttachmentViewerModal({
 
               {material.status === 'ready' && material.category === 'audio' && objectUrl && (
                 <div className="mx-auto flex max-w-lg flex-col items-center rounded-2xl bg-white p-6 text-center dark:bg-zinc-900">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-100 text-violet-600 dark:bg-violet-500/20 dark:text-violet-300">
-                    <Music className="h-7 w-7" />
+                  <div className="flex items-end gap-2">
+                    <div aria-hidden="true" className="flex h-10 items-end gap-1 pb-1">
+                      {[0.45, 0.9, 0.6].map((h, i) => (
+                        <motion.span
+                          key={`eq-l-${i}`}
+                          animate={{ scaleY: [0.35, h, 0.4] }}
+                          transition={{
+                            duration: 1.2 + i * 0.2,
+                            repeat: Infinity,
+                            ease: 'easeInOut',
+                            delay: i * 0.14,
+                          }}
+                          style={{ transformOrigin: 'bottom' }}
+                          className="h-8 w-1 rounded-full bg-violet-400/70 dark:bg-violet-400/60"
+                        />
+                      ))}
+                    </div>
+                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-100 text-violet-600 dark:bg-violet-500/20 dark:text-violet-300">
+                      <Music className="h-7 w-7" />
+                    </div>
+                    <div aria-hidden="true" className="flex h-10 items-end gap-1 pb-1">
+                      {[0.65, 0.95, 0.4].map((h, i) => (
+                        <motion.span
+                          key={`eq-r-${i}`}
+                          animate={{ scaleY: [0.35, h, 0.4] }}
+                          transition={{
+                            duration: 1.15 + i * 0.22,
+                            repeat: Infinity,
+                            ease: 'easeInOut',
+                            delay: i * 0.16,
+                          }}
+                          style={{ transformOrigin: 'bottom' }}
+                          className="h-8 w-1 rounded-full bg-violet-400/70 dark:bg-violet-400/60"
+                        />
+                      ))}
+                    </div>
                   </div>
                   <p className="mt-3 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                     {material.name}
@@ -375,12 +427,8 @@ export function AttachmentViewerModal({
                 </div>
               )}
             </div>
-          </motion.div>
-        </div>
+        </>
       )}
-    </AnimatePresence>
+    </SwipeableSheet>
   );
-
-  if (typeof document === 'undefined') return modalNode;
-  return createPortal(modalNode, document.body);
 }

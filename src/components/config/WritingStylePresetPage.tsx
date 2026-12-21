@@ -1,16 +1,17 @@
-import { motion } from 'framer-motion';
-import { ArrowLeft, Check, Search, Sparkles, Trash2, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ArrowLeft, Search, Sparkles, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import {
-  PAGE_VARIANTS,
-  SPRING_BOUNCY,
+  EASE_PREMIUM,
   SPRING_SNAPPY,
+  SUBVIEW_SLIDE_VARIANTS,
 } from '../../constants/motion';
 import {
   WRITING_STYLE_CATEGORIES,
   WRITING_STYLE_PRESETS,
   type WritingStyleCategory,
 } from '../../constants/presets';
+import { AnimatedCheckSvg } from '../ui/AnimatedIcons';
 
 interface WritingStylePresetPageProps {
   value: string;
@@ -61,7 +62,7 @@ export function WritingStylePresetPage({
   return (
     <motion.section
       key="writing-style-presets-page"
-      variants={PAGE_VARIANTS}
+      variants={SUBVIEW_SLIDE_VARIANTS}
       initial="initial"
       animate="animate"
       exit="exit"
@@ -69,17 +70,22 @@ export function WritingStylePresetPage({
     >
       {/* Top Bar */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2.5">
-        <button
+        <motion.button
+          whileHover={{ x: -2 }}
+          whileTap={{ scale: 0.96 }}
+          transition={SPRING_SNAPPY}
           type="button"
           onClick={onBack}
-          className="-ml-2 inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-zinc-600 transition-colors hover:bg-[var(--bg-surface)] hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-zinc-400 dark:hover:text-zinc-100"
+          className="group -ml-2 inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-zinc-600 transition-colors hover:bg-[var(--bg-surface)] hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-zinc-400 dark:hover:text-zinc-100"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-0.5" />
           <span>Kembali ke Konfigurasi</span>
-        </button>
+        </motion.button>
 
         {value.trim() && (
-          <button
+          <motion.button
+            whileTap={{ scale: 0.95 }}
+            transition={SPRING_SNAPPY}
             type="button"
             onClick={() => {
               onSelect('');
@@ -89,7 +95,7 @@ export function WritingStylePresetPage({
           >
             <Trash2 className="h-3.5 w-3.5" />
             <span>Hapus Gaya Aktif</span>
-          </button>
+          </motion.button>
         )}
       </div>
 
@@ -125,16 +131,24 @@ export function WritingStylePresetPage({
             aria-label="Cari preset gaya bahasa"
             className="surface-control h-11 w-full rounded-2xl pl-10 pr-10 text-sm text-zinc-950 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:text-zinc-100"
           />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery('')}
-              aria-label="Hapus pencarian"
-              className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-200/70 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
+          <AnimatePresence>
+            {query && (
+              <motion.button
+                initial={{ opacity: 0, scale: 0.7 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.7 }}
+                whileHover={{ rotate: 90 }}
+                whileTap={{ scale: 0.88 }}
+                transition={SPRING_SNAPPY}
+                type="button"
+                onClick={() => setQuery('')}
+                aria-label="Hapus pencarian"
+                className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-200/70 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+              >
+                <X className="h-3.5 w-3.5" />
+              </motion.button>
+            )}
+          </AnimatePresence>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -165,31 +179,35 @@ export function WritingStylePresetPage({
         </div>
       </div>
 
-      {/* 50 Single-Phrase Presets Grid */}
+      {/* 50 Single-Phrase Presets Grid (No remount flicker on search typing) */}
       {filteredPresets.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-zinc-200 py-12 text-center dark:border-zinc-800">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.98 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.2, ease: EASE_PREMIUM }}
+          className="rounded-3xl border border-dashed border-zinc-200 py-12 text-center dark:border-zinc-800"
+        >
           <p className="text-sm text-zinc-500 dark:text-zinc-400">
             Tidak ada gaya bahasa yang cocok dengan &ldquo;{query}&rdquo;.
           </p>
-        </div>
+        </motion.div>
       ) : (
-        <div
-          key={`${activeCategory}-${query}`}
-          className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3"
-        >
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {filteredPresets.map((item, idx) => {
             const selected = value.trim().toLowerCase() === item.phrase.toLowerCase();
             return (
               <motion.button
                 key={item.phrase}
+                layout="position"
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{
-                  duration: 0.22,
-                  delay: Math.min(idx, 15) * 0.014,
-                  ease: [0.22, 1, 0.36, 1],
+                  layout: SPRING_SNAPPY,
+                  duration: 0.2,
+                  delay: Math.min(idx, 12) * 0.01,
+                  ease: EASE_PREMIUM,
                 }}
-                whileHover={{ scale: 1.015 }}
+                whileHover={{ scale: 1.015, y: -1 }}
                 whileTap={{ scale: 0.97 }}
                 type="button"
                 aria-pressed={selected}
@@ -202,14 +220,9 @@ export function WritingStylePresetPage({
               >
                 <span className="truncate">{item.phrase}</span>
                 {selected && (
-                  <motion.span
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    transition={SPRING_BOUNCY}
-                    className="shrink-0"
-                  >
-                    <Check className="h-4 w-4" />
-                  </motion.span>
+                  <span className="shrink-0">
+                    <AnimatedCheckSvg className="h-4 w-4" />
+                  </span>
                 )}
               </motion.button>
             );

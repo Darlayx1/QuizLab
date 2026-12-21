@@ -10,10 +10,12 @@ import {
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  ERROR_SHAKE_ANIMATE,
   MODAL_OVERLAY_VARIANTS,
   MODAL_WINDOW_VARIANTS,
   SPRING_SNAPPY,
 } from '../../constants/motion';
+import { AnimatedPulseDot } from './AnimatedIcons';
 
 export type AiErrorContext = 'generate' | 'evaluate' | 'evaluate_single' | 'remedial';
 
@@ -128,33 +130,35 @@ export function AiErrorModal({ error, onRetry, onBack }: AiErrorModalProps) {
             className="relative z-10 w-full max-w-md overflow-hidden rounded-3xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
           >
             {/* Top Rose Accent Strip */}
-            <div className="h-1.5 w-full bg-gradient-to-r from-rose-500 via-orange-500 to-rose-400" />
+            <div className="progress-shimmer h-1.5 w-full bg-gradient-to-r from-rose-500 via-orange-500 to-rose-400" />
 
             {/* Window Header Bar */}
             <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800/90">
               <div className="flex items-center gap-2">
-                <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
+                <AnimatedPulseDot colorClass="bg-rose-500" pingClass="bg-rose-400" sizeClass="h-2.5 w-2.5" />
                 <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                   Kendala Proses AI
                 </span>
               </div>
-              <button
+              <motion.button
                 type="button"
+                whileHover={{ scale: 1.08, rotate: 90 }}
+                whileTap={{ scale: 0.9 }}
+                transition={SPRING_SNAPPY}
                 onClick={onBack}
                 aria-label="Tutup jendela kendala AI"
                 className="flex h-8 w-8 items-center justify-center rounded-xl text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
               >
                 <X className="h-4 w-4" />
-              </button>
+              </motion.button>
             </div>
 
             {/* Body */}
             <div className="p-5 sm:p-6">
               <div className="flex items-start gap-3.5">
                 <motion.div
-                  initial={{ scale: 0.8, rotate: -6 }}
-                  animate={{ scale: 1, rotate: 0 }}
-                  transition={SPRING_SNAPPY}
+                  initial={{ scale: 0.78, rotate: -8 }}
+                  animate={{ ...ERROR_SHAKE_ANIMATE, scale: 1, rotate: 0 }}
                   className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400"
                 >
                   {isNetwork ? (

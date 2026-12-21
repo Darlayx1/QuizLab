@@ -294,7 +294,8 @@ export function ResultPage({
             return (
               <motion.button
                 key={q.id}
-                whileTap={{ scale: 0.92 }}
+                whileHover={{ scale: 1.07 }}
+                whileTap={{ scale: 0.9 }}
                 transition={SPRING_SNAPPY}
                 type="button"
                 onClick={() => scrollToQuestion(q.id)}
@@ -305,7 +306,7 @@ export function ResultPage({
                   !inActiveFilter ? 'opacity-45 hover:opacity-100' : ''
                 } ${
                   isActiveTarget
-                    ? 'ring-2 ring-indigo-500 ring-offset-1 dark:ring-offset-zinc-900'
+                    ? 'animate-sonar-highlight ring-2 ring-indigo-500 ring-offset-1 dark:ring-offset-zinc-900'
                     : ''
                 } ${focusRing}`}
               >
@@ -435,20 +436,29 @@ export function ResultPage({
                 {filterButtons.map((btn) => {
                   const active = filter === btn.id;
                   return (
-                    <button
+                    <motion.button
                       key={btn.id}
+                      whileTap={{ scale: 0.95 }}
+                      transition={SPRING_SNAPPY}
                       type="button"
                       aria-pressed={active}
                       onClick={() => setFilter(btn.id)}
-                      className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-colors ${
+                      className={`relative isolate z-0 inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-colors ${
                         active
-                          ? 'bg-zinc-950 text-white dark:bg-indigo-500 dark:text-white'
+                          ? 'text-white'
                           : 'surface-control text-zinc-700 hover:bg-zinc-200/80 dark:text-zinc-300 dark:hover:bg-zinc-800'
                       } ${focusRing}`}
                     >
+                      {active && (
+                        <motion.span
+                          layoutId="result-filter-pill"
+                          transition={SPRING_SNAPPY}
+                          className="absolute inset-0 -z-10 rounded-xl bg-zinc-950 dark:bg-indigo-500"
+                        />
+                      )}
                       <span>{btn.label}</span>
                       <span
-                        className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] ${
+                        className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] transition-colors ${
                           active
                             ? 'bg-white/20 text-white'
                             : 'bg-zinc-200/80 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
@@ -456,13 +466,16 @@ export function ResultPage({
                       >
                         {btn.count}
                       </span>
-                    </button>
+                    </motion.button>
                   );
                 })}
               </div>
 
               {filteredItems.length > 0 && (
-                <button
+                <motion.button
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.95 }}
+                  transition={SPRING_SNAPPY}
                   type="button"
                   onClick={toggleAllVisibleExplanations}
                   className={`surface-control inline-flex min-h-[36px] shrink-0 items-center gap-1.5 self-start rounded-xl px-3 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-200/80 hover:text-zinc-950 sm:self-auto dark:text-zinc-200 dark:hover:bg-zinc-800 ${focusRing}`}
@@ -478,7 +491,7 @@ export function ResultPage({
                       <span>{ui.expandAllExplanations}</span>
                     </>
                   )}
-                </button>
+                </motion.button>
               )}
             </div>
 
@@ -572,21 +585,27 @@ export function ResultPage({
               </div>
 
               {weakQuestionIds.length > 0 && (
-                <button
+                <motion.button
+                  whileHover={{ scale: 1.015 }}
+                  whileTap={{ scale: 0.96 }}
+                  transition={SPRING_SNAPPY}
                   type="button"
                   onClick={jumpToNextWeak}
-                  className={`mt-4 flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-2xl bg-amber-100/90 px-3 py-2 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-200/80 dark:bg-amber-500/18 dark:text-amber-200 dark:hover:bg-amber-500/28 ${focusRing}`}
+                  className={`group mt-4 flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-2xl bg-amber-100/90 px-3 py-2 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-200/80 dark:bg-amber-500/18 dark:text-amber-200 dark:hover:bg-amber-500/28 ${focusRing}`}
                 >
-                  <ArrowDown className="h-3.5 w-3.5 shrink-0" />
+                  <ArrowDown className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-hover:translate-y-0.5" />
                   <span>{ui.jumpNextWeakAction}</span>
-                </button>
+                </motion.button>
               )}
             </div>
 
             <div className="surface-card p-3.5">
               <div className="flex flex-col gap-2">
                 {weakCount > 0 && onDrillWrong && (
-                  <button
+                  <motion.button
+                    whileHover={{ scale: 1.015 }}
+                    whileTap={{ scale: 0.96 }}
+                    transition={SPRING_SNAPPY}
                     type="button"
                     onClick={onDrillWrong}
                     className={`flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl bg-amber-100/90 px-3 py-2 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-200/80 dark:bg-amber-500/18 dark:text-amber-200 ${focusRing}`}
@@ -596,26 +615,32 @@ export function ResultPage({
                       {result.partialCount > 0 ? ui.drillWeakAction : ui.drillWrongAction} (
                       {weakCount})
                     </span>
-                  </button>
+                  </motion.button>
                 )}
                 <div className="grid grid-cols-2 gap-2">
-                  <button
+                  <motion.button
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.96 }}
+                    transition={SPRING_SNAPPY}
                     type="button"
                     onClick={onRetake}
-                    className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-zinc-950 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 dark:bg-indigo-500 dark:hover:bg-indigo-400 ${focusRing}`}
+                    className={`group inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-zinc-950 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 dark:bg-indigo-500 dark:hover:bg-indigo-400 ${focusRing}`}
                   >
-                    <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+                    <RotateCcw className="h-3.5 w-3.5 shrink-0 transition-transform duration-300 group-hover:-rotate-90" />
                     <span>{ui.retakeShortAction}</span>
-                  </button>
-                  <button
+                  </motion.button>
+                  <motion.button
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.96 }}
+                    transition={SPRING_SNAPPY}
                     type="button"
                     onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
                     aria-label={ui.scrollToTopLabel}
-                    className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-200 ${focusRing}`}
+                    className={`group inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-200/80 dark:bg-zinc-800 dark:text-zinc-200 ${focusRing}`}
                   >
-                    <ArrowUp className="h-3.5 w-3.5 shrink-0" />
+                    <ArrowUp className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-hover:-translate-y-0.5" />
                     <span>{result.quiz.language === 'en' ? 'Top' : 'Atas'}</span>
-                  </button>
+                  </motion.button>
                 </div>
               </div>
             </div>
@@ -635,16 +660,20 @@ export function ResultPage({
               className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex justify-center px-4 pb-safe"
             >
               <div className="pointer-events-auto flex items-center gap-1.5 rounded-2xl border border-zinc-200 bg-white/95 p-1.5 backdrop-blur-xl dark:border-zinc-800 dark:bg-zinc-900/95">
-                <button
+                <motion.button
+                  whileTap={{ scale: 0.94 }}
+                  transition={SPRING_SNAPPY}
                   type="button"
                   onClick={onRetake}
                   className={`inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-xl bg-zinc-950 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-zinc-800 dark:bg-indigo-500 dark:hover:bg-indigo-400 ${focusRing}`}
                 >
                   <RotateCcw className="h-3.5 w-3.5 shrink-0" />
                   <span>{ui.retakeShortAction}</span>
-                </button>
+                </motion.button>
                 {weakCount > 0 && onDrillWrong && (
-                  <button
+                  <motion.button
+                    whileTap={{ scale: 0.94 }}
+                    transition={SPRING_SNAPPY}
                     type="button"
                     onClick={onDrillWrong}
                     className={`inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-xl bg-amber-100/90 px-3.5 py-2 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-200/80 dark:bg-amber-500/20 dark:text-amber-200 ${focusRing}`}
@@ -653,16 +682,18 @@ export function ResultPage({
                     <span>
                       {drillShortLabel} ({weakCount})
                     </span>
-                  </button>
+                  </motion.button>
                 )}
-                <button
+                <motion.button
+                  whileTap={{ scale: 0.92 }}
+                  transition={SPRING_SNAPPY}
                   type="button"
                   onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
                   aria-label={ui.scrollToTopLabel}
                   className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-surface)] text-zinc-700 transition-colors hover:bg-zinc-200/80 dark:text-zinc-200 ${focusRing}`}
                 >
                   <ArrowUp className="h-4 w-4" />
-                </button>
+                </motion.button>
               </div>
             </motion.div>
           )}

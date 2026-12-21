@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  EASE_PREMIUM,
   PAGE_VARIANTS,
   SPRING_BOUNCY,
   SPRING_SMOOTH,
@@ -20,10 +21,19 @@ import {
 } from '../../constants/motion';
 import { ACCEPTED_FILE_EXTENSIONS } from '../../constants/presets';
 import type { SourceStrictness, UploadedMaterial } from '../../types/quiz';
+import { SpotlightSurface } from '../ui/SpotlightSurface';
 import { AttachmentStrip } from './AttachmentStrip';
 import { AttachmentViewerModal } from './AttachmentViewerModal';
 import { MaterialContextPage } from './MaterialContextPage';
 import { SourceStrictnessDropdown } from './SourceStrictnessDropdown';
+
+const EXAMPLE_TOPIC_HINTS = [
+  'Termodinamika & Hukum Entropi...',
+  'Arsitektur Sistem Terdistribusi...',
+  'Biologi Molekuler & Sintesis Protein...',
+  'Sejarah Ekonomi & Kebijakan Moneter...',
+  'Kalkulus Multivariabel & Optimasi...',
+] as const;
 
 interface IntakePageProps {
   topic: string;
@@ -55,10 +65,14 @@ export function IntakePage({
   const [activeAttachmentId, setActiveAttachmentId] = useState<string | null>(null);
   const [windowDragging, setWindowDragging] = useState(false);
   const [pasteNotice, setPasteNotice] = useState<string | null>(null);
+  const [topicFocused, setTopicFocused] = useState(false);
+  const [hintIdx, setHintIdx] = useState(0);
+  const [readyPulseKey, setReadyPulseKey] = useState(0);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const windowDragDepthRef = useRef(0);
   const pasteTimerRef = useRef<number | null>(null);
+  const prevCanContinueRef = useRef(false);
 
   const readyFiles = useMemo(
     () => materials.filter((m) => m.status === 'ready'),
@@ -74,6 +88,23 @@ export function IntakePage({
   const hasMaterialContext = materialContext.trim().length > 0;
   const hasSourceMaterial = hasMaterialContext || readyFiles.length > 0;
   const canContinue = (hasTopic || hasSourceMaterial) && !isProcessingFiles;
+
+  // Cycle subtle inspiring topic hints while composer is idle and empty
+  useEffect(() => {
+    if (subView !== 'composer' || hasTopic || topicFocused) return;
+    const timer = window.setInterval(() => {
+      setHintIdx((prev) => (prev + 1) % EXAMPLE_TOPIC_HINTS.length);
+    }, 3600);
+    return () => window.clearInterval(timer);
+  }, [subView, hasTopic, topicFocused]);
+
+  // Subtle spring readiness pop when CTA transitions from disabled -> enabled
+  useEffect(() => {
+    if (canContinue && !prevCanContinueRef.current) {
+      setReadyPulseKey((k) => k + 1);
+    }
+    prevCanContinueRef.current = canContinue;
+  }, [canContinue]);
 
   const contextWords = useMemo(
     () => (hasMaterialContext ? materialContext.trim().split(/\s+/).length : 0),
@@ -234,19 +265,52 @@ export function IntakePage({
                 className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-zinc-950/25 p-6 backdrop-blur-sm dark:bg-zinc-950/65"
               >
                 <motion.div
-                  initial={{ scale: 0.92, y: 12 }}
+                  initial={{ scale: 0.9, y: 14 }}
                   animate={{ scale: 1, y: 0 }}
-                  exit={{ scale: 0.94, y: 8 }}
+                  exit={{ scale: 0.93, y: 8 }}
                   transition={SPRING_SMOOTH}
-                  className="flex max-w-sm flex-col items-center rounded-3xl border-2 border-dashed border-indigo-400 bg-white px-8 py-9 text-center dark:border-indigo-400/80 dark:bg-zinc-900"
+                  className="relative flex max-w-sm flex-col items-center rounded-3xl bg-white px-8 py-9 text-center dark:bg-zinc-900"
                 >
-                  <motion.div
-                    animate={{ y: [0, -5, 0] }}
-                    transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
-                    className="flex h-13 w-13 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white"
+                  {/* Animated Marching-Ants Dashed SVG Border */}
+                  <svg
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 h-full w-full"
                   >
-                    <UploadCloud className="h-6 w-6" />
-                  </motion.div>
+                    <rect
+                      x="2"
+                      y="2"
+                      width="calc(100% - 4px)"
+                      height="calc(100% - 4px)"
+                      rx="22"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeDasharray="7 5"
+                      className="drag-ants text-indigo-500/80 dark:text-indigo-400/80"
+                    />
+                  </svg>
+
+                  <div className="relative flex h-14 w-14 items-center justify-center">
+                    <motion.span
+                      aria-hidden="true"
+                      animate={{ scale: [1, 1.55], opacity: [0.55, 0] }}
+                      transition={{ duration: 1.7, repeat: Infinity, ease: 'easeOut' }}
+                      className="absolute inset-0 rounded-2xl bg-indigo-500/25"
+                    />
+                    <motion.span
+                      aria-hidden="true"
+                      animate={{ scale: [1, 1.85], opacity: [0.35, 0] }}
+                      transition={{ duration: 1.7, delay: 0.5, repeat: Infinity, ease: 'easeOut' }}
+                      className="absolute inset-0 rounded-2xl bg-violet-500/20"
+                    />
+                    <motion.div
+                      animate={{ y: [0, -5, 0] }}
+                      transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+                      className="relative flex h-13 w-13 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white"
+                    >
+                      <UploadCloud className="h-6 w-6" />
+                    </motion.div>
+                  </div>
                   <p className="mt-4 font-display text-base font-bold text-zinc-950 dark:text-zinc-50">
                     Lepaskan file untuk melampirkan
                   </p>
@@ -275,10 +339,8 @@ export function IntakePage({
             </motion.div>
 
             {/* Unified Modern Flat Composer (Light-Gray Surface on Pure White Canvas) */}
-            <motion.div
-              variants={STAGGER_ITEM}
-              className="surface-card relative transition-all duration-200 ring-1 ring-transparent focus-within:ring-indigo-500/30 dark:focus-within:ring-indigo-400/35"
-            >
+            <motion.div variants={STAGGER_ITEM}>
+              <SpotlightSurface className="surface-card focus-aura relative">
               {/* Hidden Multi-Format File Input */}
               <input
                 ref={fileInputRef}
@@ -304,12 +366,14 @@ export function IntakePage({
                 )}
               </AnimatePresence>
 
-              {/* 2. Seamless Topic Input */}
-              <div className="relative flex items-center">
+              {/* 2. Seamless Topic Input with Living Cycling Placeholder */}
+              <div className="relative z-10 flex items-center">
                 <input
                   id="quiz-topic-input"
                   type="text"
                   value={topic}
+                  onFocus={() => setTopicFocused(true)}
+                  onBlur={() => setTopicFocused(false)}
                   onChange={(e) => onTopicChange(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey && canContinue) {
@@ -318,9 +382,29 @@ export function IntakePage({
                     }
                   }}
                   aria-label="Topik kuis"
-                  placeholder="Tulis topik kuis..."
+                  placeholder={topicFocused ? 'Tulis topik kuis...' : ''}
                   className="w-full bg-transparent py-4 pl-4 pr-11 text-[15px] font-medium text-zinc-950 placeholder:font-normal placeholder:text-zinc-400 focus:outline-none sm:py-5 sm:pl-5 sm:text-base dark:text-zinc-50 dark:placeholder:text-zinc-500"
                 />
+
+                {!hasTopic && !topicFocused && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 left-4 right-11 flex items-center overflow-hidden sm:left-5"
+                  >
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.span
+                        key={hintIdx}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -8 }}
+                        transition={{ duration: 0.28, ease: EASE_PREMIUM }}
+                        className="truncate text-[15px] font-normal text-zinc-400 sm:text-base dark:text-zinc-500"
+                      >
+                        {EXAMPLE_TOPIC_HINTS[hintIdx]}
+                      </motion.span>
+                    </AnimatePresence>
+                  </div>
+                )}
 
                 <AnimatePresence>
                   {hasTopic && (
@@ -328,6 +412,8 @@ export function IntakePage({
                       initial={{ opacity: 0, scale: 0.7 }}
                       animate={{ opacity: 1, scale: 1 }}
                       exit={{ opacity: 0, scale: 0.7 }}
+                      whileHover={{ scale: 1.08, rotate: 90 }}
+                      whileTap={{ scale: 0.9 }}
                       transition={SPRING_SNAPPY}
                       type="button"
                       onClick={() => onTopicChange('')}
@@ -341,7 +427,7 @@ export function IntakePage({
               </div>
 
               {/* 3. Single-Row Flat Action Toolbar */}
-              <div className="flex items-center justify-between gap-2 px-3 pb-3 pt-1 sm:px-3.5 sm:pb-3.5">
+              <div className="relative z-10 flex items-center justify-between gap-2 px-3 pb-3 pt-1 sm:px-3.5 sm:pb-3.5">
                 <div className="flex min-w-0 items-center gap-1.5">
                   {/* Upload Lampiran (Icon) */}
                   <motion.button
@@ -435,21 +521,30 @@ export function IntakePage({
                   </AnimatePresence>
                 </div>
 
-                {/* Tombol Lanjut (Flat Shimmer CTA) */}
-                <motion.button
-                  type="button"
-                  disabled={!canContinue}
-                  whileHover={canContinue ? { scale: 1.02 } : undefined}
-                  whileTap={canContinue ? { scale: 0.96 } : undefined}
-                  transition={SPRING_SNAPPY}
-                  onClick={onContinue}
-                  aria-label="Lanjut ke konfigurasi"
-                  className="cta-shimmer group inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 text-xs font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-40 sm:px-5 sm:text-sm dark:from-indigo-500 dark:to-violet-500"
+                {/* Tombol Lanjut (Flat Shimmer CTA with Readiness Pop) */}
+                <motion.div
+                  key={`cta-ready-${readyPulseKey}`}
+                  initial={readyPulseKey > 0 ? { scale: 0.94 } : false}
+                  animate={{ scale: 1 }}
+                  transition={SPRING_BOUNCY}
+                  className="shrink-0"
                 >
-                  <span>Lanjut</span>
-                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-                </motion.button>
+                  <motion.button
+                    type="button"
+                    disabled={!canContinue}
+                    whileHover={canContinue ? { scale: 1.025 } : undefined}
+                    whileTap={canContinue ? { scale: 0.95 } : undefined}
+                    transition={SPRING_SNAPPY}
+                    onClick={onContinue}
+                    aria-label="Lanjut ke konfigurasi"
+                    className="cta-shimmer group inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 text-xs font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-40 sm:px-5 sm:text-sm dark:from-indigo-500 dark:to-violet-500"
+                  >
+                    <span>Lanjut</span>
+                    <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+                  </motion.button>
+                </motion.div>
               </div>
+              </SpotlightSurface>
             </motion.div>
 
             {/* Conditional Micro-Feedback Line */}

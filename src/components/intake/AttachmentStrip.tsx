@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertCircle, AlertTriangle, Loader2, X } from 'lucide-react';
-import { SPRING_SNAPPY } from '../../constants/motion';
+import { ERROR_SHAKE_ANIMATE, SPRING_SNAPPY } from '../../constants/motion';
 import { formatFileSize, getCategoryLabel } from '../../services/fileProcessor';
 import type { UploadedMaterial } from '../../types/quiz';
 import { getAttachmentCategoryVisual } from './AttachmentViewerModal';
@@ -30,21 +30,29 @@ export function AttachmentStrip({
         aria-label="Daftar lampiran terunggah"
         className="flex items-center gap-2 overflow-x-auto px-3.5 pb-3 pt-3.5 sm:flex-wrap sm:overflow-visible sm:px-4"
       >
-        <AnimatePresence initial={false}>
+        <AnimatePresence mode="popLayout" initial={false}>
           {materials.map((item) => {
             const visual = getAttachmentCategoryVisual(item.category);
             const Icon = visual.icon;
             const isError = item.status === 'error';
+            const isProcessing = item.status === 'processing';
 
             return (
               <motion.div
                 key={item.id}
                 layout
-                initial={{ opacity: 0, scale: 0.9, y: 6 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.88, y: -4 }}
+                initial={{ opacity: 0, scale: 0.88, y: 6 }}
+                animate={
+                  isError
+                    ? { ...ERROR_SHAKE_ANIMATE, opacity: 1, scale: 1, y: 0 }
+                    : { opacity: 1, scale: 1, y: 0 }
+                }
+                exit={{ opacity: 0, scale: 0.84, y: -4 }}
+                whileHover={{ y: -1 }}
                 transition={SPRING_SNAPPY}
-                className={`group relative flex shrink-0 items-center rounded-2xl transition-colors ${
+                className={`group relative flex shrink-0 items-center overflow-hidden rounded-2xl transition-colors ${
+                  isProcessing ? 'shimmer-skeleton' : ''
+                } ${
                   isError
                     ? 'bg-rose-50 ring-1 ring-rose-200/80 dark:bg-rose-950/40 dark:ring-rose-500/35'
                     : item.wasTruncated
@@ -60,14 +68,16 @@ export function AttachmentStrip({
                   className="flex min-w-0 items-center gap-2.5 rounded-l-2xl py-1.5 pl-2 pr-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500"
                 >
                   {item.previewUrl ? (
-                    <img
-                      src={item.previewUrl}
-                      alt={item.name}
-                      className="h-9 w-9 shrink-0 rounded-xl object-cover"
-                    />
+                    <span className="h-9 w-9 shrink-0 overflow-hidden rounded-xl">
+                      <img
+                        src={item.previewUrl}
+                        alt={item.name}
+                        className="h-9 w-9 object-cover transition-transform duration-300 group-hover:scale-110"
+                      />
+                    </span>
                   ) : (
                     <span
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:-rotate-3 group-hover:scale-105 ${
                         isError
                           ? 'bg-rose-100 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300'
                           : visual.iconBg
@@ -112,14 +122,17 @@ export function AttachmentStrip({
                 </button>
 
                 {/* Remove button */}
-                <button
+                <motion.button
+                  whileHover={{ scale: 1.08, rotate: 90 }}
+                  whileTap={{ scale: 0.86 }}
+                  transition={SPRING_SNAPPY}
                   type="button"
                   onClick={() => onRemove(item.id)}
                   aria-label={`Hapus ${item.name}`}
                   className="mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl text-zinc-400 transition-colors hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 dark:hover:bg-rose-500/15 dark:hover:text-rose-400"
                 >
                   <X className="h-3.5 w-3.5" />
-                </button>
+                </motion.button>
               </motion.div>
             );
           })}
