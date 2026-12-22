@@ -1,4 +1,11 @@
-export type AppStep = 'intake' | 'config' | 'generating' | 'taking' | 'evaluating' | 'results';
+export type AppStep =
+  | 'intake'
+  | 'config'
+  | 'generating'
+  | 'ready'
+  | 'taking'
+  | 'evaluating'
+  | 'results';
 
 export type QuizType =
   | 'multiple_choice'
@@ -190,7 +197,7 @@ export interface QuizHistoryEntry {
 export interface PersistedSessionState {
   version: number;
   savedAt: number;
-  step: Extract<AppStep, 'intake' | 'config' | 'taking' | 'results'>;
+  step: Extract<AppStep, 'intake' | 'config' | 'ready' | 'taking' | 'results'>;
   topic: string;
   materialContext: string;
   quiz: GeneratedQuiz | null;

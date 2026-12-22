@@ -37,9 +37,16 @@ function resolvePalette({
   }
   if (step === 'generating') {
     return {
-      primary: 'bg-indigo-400/[0.09] dark:bg-indigo-500/[0.16]',
-      secondary: 'bg-violet-400/[0.08] dark:bg-violet-500/[0.14]',
-      accent: 'bg-sky-300/[0.065] dark:bg-sky-500/[0.10]',
+      primary: 'bg-indigo-400/[0.09] dark:bg-sky-500/[0.13]',
+      secondary: 'bg-sky-400/[0.08] dark:bg-indigo-500/[0.13]',
+      accent: 'bg-sky-300/[0.065] dark:bg-cyan-500/[0.09]',
+    };
+  }
+  if (step === 'ready') {
+    return {
+      primary: 'bg-indigo-300/[0.07] dark:bg-sky-500/[0.10]',
+      secondary: 'bg-emerald-300/[0.055] dark:bg-emerald-500/[0.08]',
+      accent: 'bg-sky-300/[0.05] dark:bg-indigo-500/[0.08]',
     };
   }
   if (step === 'evaluating') {

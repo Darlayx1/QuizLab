@@ -95,6 +95,9 @@ export interface QuizUiText {
   confirmNewQuizDesc: string;
   confirmNewQuizConfirm: string;
   confirmNewQuizCancel: string;
+  readyFallbackSummary: string;
+  readyStartAction: string;
+  readyCancelAction: string;
 }
 
 const ID_TEXT: QuizUiText = {
@@ -209,6 +212,10 @@ const ID_TEXT: QuizUiText = {
     'Topik, catatan materi, dan file unggahan aktif akan dibersihkan. Riwayat hasil kuis ini tetap aman tersimpan di menu Riwayat.',
   confirmNewQuizConfirm: 'Ya, Mulai Kuis Baru',
   confirmNewQuizCancel: 'Tetap di Hasil',
+  readyFallbackSummary:
+    'Kuis Anda telah tersusun rapi. Ambil napas sejenak dan mulai saat Anda siap.',
+  readyStartAction: 'Mulai Kuis',
+  readyCancelAction: 'Batal',
 };
 
 const EN_TEXT: QuizUiText = {
@@ -323,6 +330,10 @@ const EN_TEXT: QuizUiText = {
     'Your active topic, material notes, and uploaded files will be cleared. This quiz result remains saved in History.',
   confirmNewQuizConfirm: 'Yes, Start New Quiz',
   confirmNewQuizCancel: 'Stay on Results',
+  readyFallbackSummary:
+    'Your quiz is ready. Take a calm moment and begin whenever you are ready.',
+  readyStartAction: 'Start Quiz',
+  readyCancelAction: 'Cancel',
 };
 
 export function getQuizUiText(language: QuizLanguage): QuizUiText {

@@ -199,6 +199,24 @@
   }
 }
 
+/* Slim kinetic momentum beam for LoadingChronometer */
+@keyframes loading-kinetic-sweep {
+  0% {
+    transform: translateX(-110%);
+  }
+  50% {
+    transform: translateX(115%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.loading-kinetic-beam {
+  animation: loading-kinetic-sweep 2.1s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+  will-change: transform;
+}
+
 /* Processing skeleton shimmer */
 .shimmer-skeleton {
   position: relative;

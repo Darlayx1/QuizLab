@@ -38,8 +38,8 @@ export function AppHeader({
   timerSlotRef,
 }: AppHeaderProps) {
   const isBusy = step === 'generating' || step === 'evaluating';
-  const canOpenHistory = !isBusy && step !== 'taking' && Boolean(onOpenHistory);
-  const canOpenApiBank = !isBusy && step !== 'taking' && Boolean(onOpenApiBank);
+  const canOpenHistory = !isBusy && step !== 'taking' && step !== 'ready' && Boolean(onOpenHistory);
+  const canOpenApiBank = !isBusy && step !== 'taking' && step !== 'ready' && Boolean(onOpenApiBank);
   const showReadingProgress = !apiBankOpen && (step === 'config' || step === 'results');
 
   const { scrollY, scrollYProgress } = useScroll();

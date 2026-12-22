@@ -4,6 +4,7 @@ import { IntakePage } from './components/intake/IntakePage';
 import { AppHeader } from './components/layout/AppHeader';
 import { QuizEvaluationLoader } from './components/loading/QuizEvaluationLoader';
 import { QuizGenerationLoader } from './components/loading/QuizGenerationLoader';
+import { QuizPreparationPage } from './components/quiz/QuizPreparationPage';
 import { AiErrorModal, type AiErrorInfo } from './components/ui/AiErrorModal';
 import { AmbientCanvas } from './components/ui/AmbientCanvas';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
@@ -66,9 +67,10 @@ const STEP_RANK: Record<AppStep, number> = {
   intake: 0,
   config: 1,
   generating: 2,
-  taking: 3,
-  evaluating: 4,
-  results: 5,
+  ready: 3,
+  taking: 4,
+  evaluating: 5,
+  results: 6,
 };
 
 function RouteLoadingFallback() {
@@ -104,6 +106,7 @@ export default function App() {
 
   const [step, setStep] = useState<AppStep>(() => {
     if (!restored) return 'intake';
+    if (restored.step === 'ready' && restored.quiz) return 'ready';
     if (restored.step === 'taking' && restored.quiz) return 'taking';
     if (restored.step === 'results' && restored.result) return 'results';
     if (restored.step === 'config' && (restored.topic.trim() || restored.materialContext.trim())) {
@@ -111,6 +114,13 @@ export default function App() {
     }
     return 'intake';
   });
+
+  const [readyReturnStep, setReadyReturnStep] = useState<'intake' | 'config' | 'results'>(() => {
+    if (restored?.result) return 'results';
+    if (restored?.topic.trim() || restored?.materialContext.trim()) return 'config';
+    return 'intake';
+  });
+  const [isRemedialGeneration, setIsRemedialGeneration] = useState(false);
 
   const [topic, setTopic] = useState(() => restored?.topic ?? '');
   const [materialContext, setMaterialContext] = useState(() => restored?.materialContext ?? '');
@@ -175,7 +185,7 @@ export default function App() {
   useEffect(() => {
     if (step === 'intake' && (topic.trim() || materialContext.trim() || materials.length > 0)) {
       void loadConfigPage();
-    } else if (step === 'generating') {
+    } else if (step === 'generating' || step === 'ready') {
       void loadQuizTakingPage();
     } else if (step === 'evaluating') {
       void loadResultPage();
@@ -374,6 +384,7 @@ export default function App() {
 
   const handleGenerateQuiz = useCallback(async () => {
     setAiError(null);
+    setIsRemedialGeneration(false);
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -402,7 +413,8 @@ export default function App() {
       setQuiz(generated);
       resetTakingProgress();
       setResult(null);
-      setStep('taking');
+      setReadyReturnStep('config');
+      setStep('ready');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       if (controller.signal.aborted) {
@@ -418,8 +430,38 @@ export default function App() {
   const handleCancelGeneration = useCallback(() => {
     abortRef.current?.abort();
     setAiError(null);
-    setStep(result ? 'results' : 'config');
-  }, [result]);
+    setStep(isRemedialGeneration && result ? 'results' : 'config');
+  }, [isRemedialGeneration, result]);
+
+  const handleStartPreparedQuiz = useCallback(() => {
+    if (!quiz) return;
+    resetTakingProgress();
+    setResult(null);
+    setAiError(null);
+    setStep('taking');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [quiz, resetTakingProgress]);
+
+  const handleCancelPreparedQuiz = useCallback(() => {
+    setAiError(null);
+    resetTakingProgress();
+    if (readyReturnStep === 'results' && result) {
+      setQuiz(result.quiz);
+      setStep('results');
+    } else if (
+      readyReturnStep === 'config' ||
+      topic.trim().length > 0 ||
+      materialContext.trim().length > 0 ||
+      materials.length > 0
+    ) {
+      setQuiz(null);
+      setStep('config');
+    } else {
+      setQuiz(null);
+      setStep('intake');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [readyReturnStep, result, topic, materialContext, materials.length, resetTakingProgress]);
 
   const handleAnswerChange = useCallback((questionId: number, value: UserAnswerValue) => {
     setAnswers((prev) => ({ ...prev, [questionId]: value }));
@@ -587,29 +629,31 @@ export default function App() {
   }, [handleSubmitQuiz, elapsedSeconds, pendingEvalTimedOut]);
 
   const startPreparedRetake = useCallback(
-    (sourceQuiz: GeneratedQuiz) => {
+    (sourceQuiz: GeneratedQuiz, returnTo?: 'intake' | 'config' | 'results') => {
       const prepared = prepareQuizSession(sourceQuiz, {
         shuffleQuestions: true,
         shuffleOptions: true,
       });
+      const fallbackOrigin: 'intake' | 'config' | 'results' =
+        returnTo ?? (step === 'results' && result ? 'results' : step === 'config' ? 'config' : 'intake');
+      setReadyReturnStep(fallbackOrigin);
       setQuiz(prepared);
       resetTakingProgress();
-      setResult(null);
       setAiError(null);
-      setStep('taking');
+      setStep('ready');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [resetTakingProgress]
+    [resetTakingProgress, step, result]
   );
 
   const handleRetake = useCallback(() => {
     const source = result?.quiz ?? quiz;
     if (!source) return;
-    startPreparedRetake(source);
+    startPreparedRetake(source, result ? 'results' : undefined);
   }, [result, quiz, startPreparedRetake]);
 
   const handleDrillWrong = useCallback(
-    (targetResult?: QuizResult) => {
+    (targetResult?: QuizResult, returnTo?: 'intake' | 'config' | 'results') => {
       const base = targetResult ?? result;
       if (!base) return;
       const weakIds = new Set(
@@ -626,7 +670,7 @@ export default function App() {
         questions: weakQuestions,
         createdAt: Date.now(),
       };
-      startPreparedRetake(drillQuiz);
+      startPreparedRetake(drillQuiz, returnTo ?? (result ? 'results' : undefined));
     },
     [result, startPreparedRetake]
   );
@@ -634,6 +678,7 @@ export default function App() {
   const handleGenerateRemedialAi = useCallback(async () => {
     if (!result || !apiBank.summary.hasUsableKey) return;
     setAiError(null);
+    setIsRemedialGeneration(true);
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -662,8 +707,8 @@ export default function App() {
       });
       setQuiz(generated);
       resetTakingProgress();
-      setResult(null);
-      setStep('taking');
+      setReadyReturnStep('results');
+      setStep('ready');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       if (controller.signal.aborted) {
@@ -766,28 +811,32 @@ export default function App() {
 
   const handleRetakeHistoryEntry = useCallback(
     (entry: QuizHistoryEntry) => {
+      const origin: 'intake' | 'config' | 'results' =
+        step === 'results' ? 'results' : step === 'config' ? 'config' : 'intake';
       setHistoryOpen(false);
       setConfig((prev) => ({
         ...prev,
         ...entry.configSnapshot,
         apiKey: prev.apiKey,
       }));
-      startPreparedRetake(entry.quiz);
+      startPreparedRetake(entry.quiz, origin);
     },
-    [startPreparedRetake]
+    [startPreparedRetake, step]
   );
 
   const handleDrillWrongHistoryEntry = useCallback(
     (entry: QuizHistoryEntry) => {
+      const origin: 'intake' | 'config' | 'results' =
+        step === 'results' ? 'results' : step === 'config' ? 'config' : 'intake';
       setHistoryOpen(false);
       setConfig((prev) => ({
         ...prev,
         ...entry.configSnapshot,
         apiKey: prev.apiKey,
       }));
-      handleDrillWrong(entry.lastResult);
+      handleDrillWrong(entry.lastResult, origin);
     },
-    [handleDrillWrong]
+    [handleDrillWrong, step]
   );
 
   const apiBankBackLabel =
@@ -912,7 +961,17 @@ export default function App() {
                         progress={generationProgress}
                         config={config}
                         fileCount={materials.filter((m) => m.status === 'ready').length}
+                        isRemedial={isRemedialGeneration}
                         onCancel={handleCancelGeneration}
+                      />
+                    )}
+
+                    {step === 'ready' && quiz && (
+                      <QuizPreparationPage
+                        key={`step-ready-${quiz.createdAt}`}
+                        quiz={quiz}
+                        onStart={handleStartPreparedQuiz}
+                        onCancel={handleCancelPreparedQuiz}
                       />
                     )}
 
