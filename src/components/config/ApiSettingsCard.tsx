@@ -367,7 +367,7 @@ export function ApiSettingsCard({
                                       handleQuickAddSubmit();
                                     }
                                   }}
-                                  placeholder="Tempel cepat AIzaSy..."
+                                  placeholder="Tempel cepat AQ... atau AIzaSy..."
                                   autoComplete="off"
                                   spellCheck={false}
                                   className="h-10 w-full rounded-xl bg-[var(--bg-surface)] pl-3 pr-9 font-mono text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/35 dark:text-zinc-100"
@@ -529,7 +529,7 @@ export function ApiSettingsCard({
                           setUndoKeySnapshot(null);
                           onApiKeyChange(e.target.value);
                         }}
-                        placeholder="AIzaSy..."
+                        placeholder="AQ... atau AIzaSy..."
                         autoComplete="off"
                         spellCheck={false}
                         className="surface-control h-[42px] w-full rounded-xl pl-3.5 pr-11 font-mono text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/35 sm:text-sm dark:text-zinc-100"

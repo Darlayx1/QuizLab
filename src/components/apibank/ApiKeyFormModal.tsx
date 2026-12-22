@@ -316,7 +316,7 @@ export function ApiKeyFormModal({
                     setApiKey(e.target.value);
                     setFormError(null);
                   }}
-                  placeholder="AIzaSy..."
+                  placeholder="AQ... atau AIzaSy..."
                   autoComplete="off"
                   spellCheck={false}
                   className="h-11 w-full rounded-xl bg-[var(--bg-surface)] pl-3.5 pr-11 font-mono text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/35 sm:text-sm dark:text-zinc-100"
@@ -486,7 +486,7 @@ export function ApiKeyFormModal({
                 rows={6}
                 value={bulkRaw}
                 onChange={(e) => setBulkRaw(e.target.value)}
-                placeholder={`Akun Utama: AIzaSy...\nGEMINI_API_KEY_2=AIzaSy...\nAIzaSy...`}
+                placeholder={`Akun Utama: AQ.Ab...\nGEMINI_API_KEY_2=AIzaSy...\nAQ.Ab...`}
                 spellCheck={false}
                 className="w-full rounded-2xl bg-[var(--bg-surface)] p-3.5 font-mono text-xs leading-relaxed text-zinc-950 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/35 dark:text-zinc-100"
               />

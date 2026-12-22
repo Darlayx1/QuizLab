@@ -927,9 +927,13 @@ export function parseBulkApiKeys(
       return;
     }
 
-    // Handle "Label: AIza..." or "Label | AIza..."
+    // Handle "Label: AQ...." / "Label: AIza..." or "Label | ..."
     const labeledMatch = stripped.match(/^([^:|]{1,48})\s*[:|]\s*(\S+)$/);
-    if (labeledMatch && !labeledMatch[1].startsWith('AIza')) {
+    if (
+      labeledMatch &&
+      !labeledMatch[1].startsWith('AIza') &&
+      !labeledMatch[1].startsWith('AQ.')
+    ) {
       pushCandidate(lineNum, origLine, labeledMatch[1], labeledMatch[2]);
       return;
     }

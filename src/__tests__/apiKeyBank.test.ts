@@ -53,9 +53,27 @@ describe('API Key Bank — Crypto, Routing Engine, Storage Migration & Auto-Fail
     expect(computeKeyFingerprint(KEY_A)).toBe(computeKeyFingerprint(`  ${KEY_A}  `));
     expect(computeKeyFingerprint(KEY_A)).not.toBe(computeKeyFingerprint(KEY_B));
 
-    expect(validateGeminiKeyFormat(KEY_A).valid).toBe(true);
+    expect(validateGeminiKeyFormat(KEY_A)).toEqual({ valid: true });
+    expect(validateGeminiKeyFormat('AQ.Ab8RN6TestAuthKey_1234567890-abcdef')).toEqual({
+      valid: true,
+    });
+    expect(maskApiKey('AQ.Ab8RN6TestAuthKey_1234567890-abcdef')).toBe('AQ.Ab8••••cdef');
+
+    const unknownPrefix = validateGeminiKeyFormat('sk-proj-12345678901234567890');
+    expect(unknownPrefix.valid).toBe(true);
+    expect(unknownPrefix.warning).toMatch(/AQ\./);
+    expect(unknownPrefix.warning).toMatch(/AIza/);
+
     expect(validateGeminiKeyFormat('short').valid).toBe(false);
     expect(validateGeminiKeyFormat('AIzaSy has space 1234567890').valid).toBe(false);
+    expect(validateGeminiKeyFormat(`AQ.Ab8RN6TestAuthKey\u200B1234567890`).error).toMatch(
+      /tak terlihat/i
+    );
+    expect(validateGeminiKeyFormat(`GEMINI_API_KEY=${KEY_A}`).error).toMatch(/"="/);
+    expect(validateGeminiKeyFormat(`"${KEY_A}"`).error).toMatch(/tanda kutip/i);
+    expect(validateGeminiKeyFormat('AQ.Ab8RN6TestAuthKey!@#$%1234567890').error).toMatch(
+      /titik/i
+    );
 
     const secretData = { entries: [{ label: 'Utama', apiKey: KEY_A }] };
     const { payload } = await encryptObjectWithPassphrase(secretData, 'rahasia-kuat-2026', 10_000);
@@ -230,6 +248,8 @@ describe('API Key Bank — Crypto, Routing Engine, Storage Migration & Auto-Fail
   });
 
   it('parses multi-format bulk keys (.env, labeled, plain) and detects duplicates', () => {
+    const KEY_AQ = 'AQ.Ab8RN6TestAuthKey_1234567890-abcdef';
+    const KEY_AQ_ENV = 'AQ.Ab8RN6EnvAuthKey_9876543210-zyxwv';
     const existing = new Set([computeKeyFingerprint(KEY_A)]);
     const raw = `
       # Comment line
@@ -237,6 +257,8 @@ describe('API Key Bank — Crypto, Routing Engine, Storage Migration & Auto-Fail
       Akun Kampus: ${KEY_B}
       ${KEY_B}
       ${KEY_C}
+      Akun Baru: ${KEY_AQ}
+      GEMINI_AUTH_2=${KEY_AQ_ENV}
       invalid_short
     `;
 
@@ -247,6 +269,9 @@ describe('API Key Bank — Crypto, Routing Engine, Storage Migration & Auto-Fail
       'duplicate_in_batch',
     ]);
     expect(parsed.find((p) => p.apiKey === KEY_C)?.status).toBe('valid');
+    expect(parsed.find((p) => p.apiKey === KEY_AQ)?.status).toBe('valid');
+    expect(parsed.find((p) => p.apiKey === KEY_AQ)?.label).toBe('Akun Baru');
+    expect(parsed.find((p) => p.apiKey === KEY_AQ_ENV)?.status).toBe('valid');
     expect(parsed.find((p) => p.apiKey === 'invalid_short')?.status).toBe('invalid_format');
   });
 

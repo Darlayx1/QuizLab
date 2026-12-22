@@ -74,16 +74,37 @@ export function validateGeminiKeyFormat(rawKey: string): KeyFormatValidation {
   if (trimmed.length < 20) {
     return { valid: false, error: 'API Key terlalu pendek (minimal 20 karakter).' };
   }
-  if (trimmed.length > 256) {
+  if (trimmed.length > 512) {
     return { valid: false, error: 'API Key terlalu panjang.' };
   }
-  if (!/^[A-Za-z0-9_\-]+$/.test(trimmed)) {
-    return { valid: false, error: 'API Key mengandung karakter tidak valid.' };
+  if (/[\u200B-\u200D\uFEFF]/.test(trimmed)) {
+    return {
+      valid: false,
+      error: 'API Key mengandung karakter tak terlihat. Salin ulang langsung dari Google AI Studio.',
+    };
   }
-  if (!trimmed.startsWith('AIza')) {
+  if (trimmed.includes('=')) {
+    return {
+      valid: false,
+      error: 'API Key mengandung tanda "=". Tempel nilainya saja (tanpa nama variabel .env), atau gunakan tab Impor Massal.',
+    };
+  }
+  if (/["'`“”‘’]/.test(trimmed)) {
+    return {
+      valid: false,
+      error: 'API Key mengandung tanda kutip. Hapus tanda kutip di awal/akhir key.',
+    };
+  }
+  if (!/^[A-Za-z0-9._-]+$/.test(trimmed)) {
+    return {
+      valid: false,
+      error: 'API Key mengandung karakter tidak valid (hanya huruf, angka, titik, "-", dan "_").',
+    };
+  }
+  if (!trimmed.startsWith('AQ.') && !trimmed.startsWith('AIza')) {
     return {
       valid: true,
-      warning: 'Format tidak diawali "AIza". Pastikan key sesuai standar Google Gemini API.',
+      warning: 'Format tidak diawali "AQ." atau "AIza". Pastikan key sesuai standar Google Gemini API.',
     };
   }
   return { valid: true };
