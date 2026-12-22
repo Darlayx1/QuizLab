@@ -42,6 +42,8 @@ interface QuizTakingPageProps {
   instantEvaluations: Record<number, QuestionEvaluation>;
   onEvaluateSingleWithAi?: (questionId: number) => Promise<void>;
   gradingSingleQuestionId?: number | null;
+  /** True when Bank API Key (or legacy config.apiKey) has at least one usable key */
+  hasUsableApiKey?: boolean;
   initialElapsedSeconds: number;
   onElapsedChange: (seconds: number) => void;
   initialQuestionElapsedSeconds: number;
@@ -70,6 +72,7 @@ export function QuizTakingPage({
   instantEvaluations,
   onEvaluateSingleWithAi,
   gradingSingleQuestionId = null,
+  hasUsableApiKey,
   initialElapsedSeconds,
   onElapsedChange,
   initialQuestionElapsedSeconds,
@@ -467,7 +470,8 @@ export function QuizTakingPage({
               instantEvaluation={instantEvaluations[currentQuestion.id] ?? null}
               isGradingSingle={gradingSingleQuestionId === currentQuestion.id}
               canGradeSingleWithAi={
-                config.apiKey.trim().length > 0 && Boolean(onEvaluateSingleWithAi)
+                (hasUsableApiKey ?? config.apiKey.trim().length > 0) &&
+                Boolean(onEvaluateSingleWithAi)
               }
               onAnswerChange={(val) => {
                 if (!awaitingEvalRetry) {

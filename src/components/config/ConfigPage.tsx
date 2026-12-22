@@ -49,6 +49,7 @@ import {
   getSmartTotalDurationMinutes,
   getSourceStrictnessMeta,
 } from '../../constants/presets';
+import type { ApiKeyBankSummary, ApiKeyBankTab } from '../../types/apiKeyBank';
 import type { QuizConfig, QuizType, UploadedMaterial } from '../../types/quiz';
 import { AnimatedCheckSvg } from '../ui/AnimatedIcons';
 import { RollingNumber } from '../ui/AnimatedNumber';
@@ -71,9 +72,13 @@ interface ConfigPageProps {
   config: QuizConfig;
   onConfigChange: (patch: Partial<QuizConfig>) => void;
   onResetConfig?: () => void;
-  rememberKey: boolean;
-  onRememberKeyChange: (remember: boolean) => void;
-  onClearApiKey: () => void;
+  rememberKey?: boolean;
+  onRememberKeyChange?: (remember: boolean) => void;
+  onClearApiKey?: () => void;
+  apiBankSummary?: ApiKeyBankSummary;
+  onOpenApiBank?: (tab?: ApiKeyBankTab) => void;
+  onPreloadApiBank?: () => void;
+  onQuickAddApiKey?: (rawKey: string) => { ok: boolean; error?: string };
   onBack: () => void;
   onGenerate: () => void;
 }
@@ -125,9 +130,13 @@ export function ConfigPage({
   config,
   onConfigChange,
   onResetConfig,
-  rememberKey,
+  rememberKey = true,
   onRememberKeyChange,
   onClearApiKey,
+  apiBankSummary,
+  onOpenApiBank,
+  onPreloadApiBank,
+  onQuickAddApiKey,
   onBack,
   onGenerate,
 }: ConfigPageProps) {
@@ -189,7 +198,10 @@ export function ConfigPage({
   const telemetry = useMemo(() => computeChallengeTelemetry(config), [config]);
   const telemetryTone = getTelemetryToneClasses(telemetry.intensityTone);
 
-  const hasApiKey = config.apiKey.trim().length > 0;
+  const hasApiKey = apiBankSummary
+    ? apiBankSummary.hasUsableKey
+    : config.apiKey.trim().length > 0;
+  const isVaultLocked = apiBankSummary?.vaultStatus === 'locked';
   const isPerQuestionMode =
     config.durationMode !== 'unlimited' &&
     config.navigationMode === 'sequential' &&
@@ -238,7 +250,11 @@ export function ConfigPage({
       : 'Tanpa batas';
 
   const blockerReason = !hasApiKey
-    ? 'Masukkan Gemini API Key untuk mengaktifkan pembuatan kuis.'
+    ? isVaultLocked
+      ? 'Brankas Bank API Key terkunci. Buka kunci terlebih dahulu.'
+      : apiBankSummary && apiBankSummary.totalKeys > 0
+        ? 'Belum ada API Key yang siap (cooldown/nonaktif). Periksa Bank API Key.'
+        : 'Masukkan Gemini API Key di Bank API Key untuk mengaktifkan pembuatan kuis.'
     : !validCount
       ? 'Periksa jumlah pertanyaan (rentang 1–50 soal).'
       : !validDuration
@@ -364,6 +380,10 @@ export function ConfigPage({
   };
 
   const handleJumpToApiKey = () => {
+    if (onOpenApiBank && (isVaultLocked || (apiBankSummary && apiBankSummary.totalKeys > 0))) {
+      onOpenApiBank('keys');
+      return;
+    }
     setApiFocusSignal((prev) => prev + 1);
   };
 
@@ -481,7 +501,11 @@ export function ConfigPage({
               <div className="flex min-w-0 items-center gap-2.5">
                 <KeyRound className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                 <p className="text-xs font-medium text-amber-900 dark:text-amber-200">
-                  Isi Gemini API Key terlebih dahulu agar kuis dapat dibuat.
+                  {isVaultLocked
+                    ? 'Brankas API Key sedang terkunci. Buka untuk memulai kuis.'
+                    : apiBankSummary && apiBankSummary.totalKeys > 0
+                      ? 'Belum ada key siap di Bank API Key (cooldown/nonaktif).'
+                      : 'Tambahkan Gemini API Key terlebih dahulu agar kuis dapat dibuat.'}
                 </p>
               </div>
               <button
@@ -489,7 +513,13 @@ export function ConfigPage({
                 onClick={handleJumpToApiKey}
                 className="inline-flex min-h-[34px] shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:bg-zinc-900 dark:text-amber-300"
               >
-                <span>Isi Key</span>
+                <span>
+                  {isVaultLocked
+                    ? 'Buka Brankas'
+                    : apiBankSummary && apiBankSummary.totalKeys > 0
+                      ? 'Bank Key'
+                      : 'Isi Key'}
+                </span>
                 <ChevronRight className="h-3.5 w-3.5" />
               </button>
             </div>
@@ -1179,6 +1209,10 @@ export function ConfigPage({
                   onClearApiKey={onClearApiKey}
                   rememberKey={rememberKey}
                   onRememberKeyChange={onRememberKeyChange}
+                  apiBankSummary={apiBankSummary}
+                  onOpenApiBank={onOpenApiBank}
+                  onPreloadApiBank={onPreloadApiBank}
+                  onQuickAddApiKey={onQuickAddApiKey}
                   model={config.model}
                   onModelChange={(model) => onConfigChange({ model })}
                   effort={config.effort}
@@ -1438,10 +1472,20 @@ export function ConfigPage({
                   transition={SPRING_SNAPPY}
                   type="button"
                   onClick={handleJumpToApiKey}
-                  className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                  className={`inline-flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-2xl px-4 py-2.5 text-sm font-bold text-white focus-visible:outline-none focus-visible:ring-2 ${
+                    isVaultLocked
+                      ? 'bg-indigo-600 focus-visible:ring-indigo-500'
+                      : 'bg-amber-500 focus-visible:ring-amber-500'
+                  }`}
                 >
                   <KeyRound className="h-4 w-4" />
-                  <span>Isi API Key</span>
+                  <span>
+                    {isVaultLocked
+                      ? 'Buka Brankas'
+                      : apiBankSummary && apiBankSummary.totalKeys > 0
+                        ? 'Bank Key'
+                        : 'Isi API Key'}
+                  </span>
                 </motion.button>
               ) : (
                 <motion.button

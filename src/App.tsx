@@ -8,7 +8,7 @@ import { AiErrorModal, type AiErrorInfo } from './components/ui/AiErrorModal';
 import { AmbientCanvas } from './components/ui/AmbientCanvas';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { DEFAULT_QUIZ_CONFIG } from './constants/presets';
-import { useLocalApiKey } from './hooks/useLocalApiKey';
+import { useApiKeyBank } from './hooks/useApiKeyBank';
 import { useTheme } from './hooks/useTheme';
 import { getFileFingerprint, processUploadedFile } from './services/fileProcessor';
 import {
@@ -30,6 +30,7 @@ import {
   saveActiveSession,
   saveConfigPrefs,
 } from './services/storageService';
+import type { ApiKeyBankTab } from './types/apiKeyBank';
 import type {
   AppStep,
   EvaluationProgress,
@@ -49,6 +50,7 @@ const loadConfigPage = () => import('./components/config/ConfigPage');
 const loadQuizTakingPage = () => import('./components/quiz/QuizTakingPage');
 const loadResultPage = () => import('./components/results/ResultPage');
 const loadHistoryModal = () => import('./components/history/HistoryModal');
+const loadApiKeyBankPage = () => import('./components/apibank/ApiKeyBankPage');
 
 const ConfigPage = lazy(() => loadConfigPage().then((m) => ({ default: m.ConfigPage })));
 const QuizTakingPage = lazy(() =>
@@ -56,6 +58,9 @@ const QuizTakingPage = lazy(() =>
 );
 const ResultPage = lazy(() => loadResultPage().then((m) => ({ default: m.ResultPage })));
 const HistoryModal = lazy(() => loadHistoryModal().then((m) => ({ default: m.HistoryModal })));
+const ApiKeyBankPage = lazy(() =>
+  loadApiKeyBankPage().then((m) => ({ default: m.ApiKeyBankPage }))
+);
 
 const STEP_RANK: Record<AppStep, number> = {
   intake: 0,
@@ -93,7 +98,6 @@ function RouteLoadingFallback() {
 
 export default function App() {
   const { theme, toggleTheme } = useTheme();
-  const { apiKey, rememberKey, setRememberKey, updateKey, clearKey } = useLocalApiKey();
 
   const initialSessionRef = useRef(loadActiveSession());
   const restored = initialSessionRef.current;
@@ -116,9 +120,14 @@ export default function App() {
     return {
       ...DEFAULT_QUIZ_CONFIG,
       ...(savedPrefs ?? {}),
-      apiKey,
+      apiKey: '',
     };
   });
+
+  const apiBank = useApiKeyBank(config.model);
+
+  const [apiBankOpen, setApiBankOpen] = useState(false);
+  const [apiBankInitialTab, setApiBankInitialTab] = useState<ApiKeyBankTab>('keys');
 
   const [quiz, setQuiz] = useState<GeneratedQuiz | null>(() => restored?.quiz ?? null);
   const [answers, setAnswers] = useState<UserAnswerMap>(() => restored?.answers ?? {});
@@ -202,13 +211,6 @@ export default function App() {
   const materialsRef = useRef<UploadedMaterial[]>(materials);
   materialsRef.current = materials;
 
-  // Sync persisted API key on initial mount
-  useEffect(() => {
-    if (apiKey && !config.apiKey) {
-      setConfig((prev) => ({ ...prev, apiKey }));
-    }
-  }, [apiKey, config.apiKey]);
-
   // Persist user config preferences (excluding API key)
   useEffect(() => {
     saveConfigPrefs(config);
@@ -288,20 +290,28 @@ export default function App() {
     setGradingSingleQuestionId(null);
   }, []);
 
-  const handleConfigChange = useCallback(
-    (patch: Partial<QuizConfig>) => {
-      if (typeof patch.apiKey === 'string') {
-        updateKey(patch.apiKey);
-      }
-      setConfig((prev) => ({ ...prev, ...patch }));
-    },
-    [updateKey]
-  );
+  const handleConfigChange = useCallback((patch: Partial<QuizConfig>) => {
+    setConfig((prev) => ({ ...prev, ...patch, apiKey: '' }));
+  }, []);
 
-  const handleClearApiKey = useCallback(() => {
-    clearKey();
-    setConfig((prev) => ({ ...prev, apiKey: '' }));
-  }, [clearKey]);
+  const handleOpenApiBank = useCallback((tab: ApiKeyBankTab = 'keys') => {
+    setAiError(null);
+    setApiBankInitialTab(tab);
+    setApiBankOpen(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleQuickAddApiKey = useCallback(
+    (rawKey: string) => {
+      const res = apiBank.addKey({
+        label: apiBank.snapshot.entries.length === 0 ? 'Key Utama' : `Key #${apiBank.snapshot.entries.length + 1}`,
+        apiKey: rawKey,
+        tier: 'free',
+      });
+      return { ok: res.ok, error: res.error };
+    },
+    [apiBank]
+  );
 
   const handleAddFiles = useCallback(async (files: File[]) => {
     const existingFingerprints = new Set(
@@ -385,6 +395,7 @@ export default function App() {
         materials,
         config,
         onProgress: setGenerationProgress,
+        apiKeyExecutor: apiBank.executeWithBank,
         signal: controller.signal,
       });
 
@@ -402,7 +413,7 @@ export default function App() {
       setStep('config');
       setAiError({ context: 'generate', message: msg });
     }
-  }, [topic, materialContext, materials, config, resetTakingProgress]);
+  }, [topic, materialContext, materials, config, apiBank.executeWithBank, resetTakingProgress]);
 
   const handleCancelGeneration = useCallback(() => {
     abortRef.current?.abort();
@@ -449,6 +460,7 @@ export default function App() {
           question,
           userAnswer: ans.trim(),
           config,
+          apiKeyExecutor: apiBank.executeWithBank,
         });
         setInstantEvaluations((prev) => ({ ...prev, [questionId]: ev }));
       } catch (err) {
@@ -462,7 +474,7 @@ export default function App() {
         setGradingSingleQuestionId(null);
       }
     },
-    [quiz, answers, config]
+    [quiz, answers, config, apiBank.executeWithBank]
   );
 
   const handleSubmitQuiz = useCallback(
@@ -504,6 +516,7 @@ export default function App() {
             elapsedSeconds: submittedElapsedSeconds,
             timedOut,
             onProgress: setEvaluationProgress,
+            apiKeyExecutor: apiBank.executeWithBank,
             signal: controller.signal,
           });
           setAwaitingEvalRetry(false);
@@ -534,6 +547,7 @@ export default function App() {
           answers,
           elapsedSeconds: submittedElapsedSeconds,
           timedOut,
+          apiKeyExecutor: apiBank.executeWithBank,
         });
         setAwaitingEvalRetry(false);
         setPendingEvalTimedOut(false);
@@ -543,7 +557,7 @@ export default function App() {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     },
-    [quiz, config, answers]
+    [quiz, config, answers, apiBank.executeWithBank]
   );
 
   // Stop / cancel active quiz without recording to history
@@ -618,7 +632,7 @@ export default function App() {
   );
 
   const handleGenerateRemedialAi = useCallback(async () => {
-    if (!result || !config.apiKey.trim()) return;
+    if (!result || !apiBank.summary.hasUsableKey) return;
     setAiError(null);
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -643,6 +657,7 @@ export default function App() {
         config,
         remedialCount,
         onProgress: setGenerationProgress,
+        apiKeyExecutor: apiBank.executeWithBank,
         signal: controller.signal,
       });
       setQuiz(generated);
@@ -659,7 +674,7 @@ export default function App() {
       setStep('results');
       setAiError({ context: 'remedial', message: msg });
     }
-  }, [result, config, resetTakingProgress]);
+  }, [result, config, apiBank.summary.hasUsableKey, apiBank.executeWithBank, resetTakingProgress]);
 
   const handleRetryAiError = useCallback(() => {
     if (!aiError) return;
@@ -775,6 +790,13 @@ export default function App() {
     [handleDrillWrong]
   );
 
+  const apiBankBackLabel =
+    step === 'config'
+      ? 'Kembali ke Konfigurasi'
+      : step === 'results'
+        ? 'Kembali ke Hasil Kuis'
+        : 'Kembali ke Materi';
+
   return (
     <MotionConfig reducedMotion="user">
       <div className="relative flex min-h-dvh flex-col bg-[var(--bg-canvas)]">
@@ -786,17 +808,30 @@ export default function App() {
           studyMode={config.studyMode}
           resultScoreTone={activeResultScoreTone}
           timerUrgency={takingTimerUrgency}
+          overlayView={apiBankOpen ? 'api-bank' : null}
         />
 
         <AppHeader
           step={step}
           theme={theme}
           onToggleTheme={toggleTheme}
-          canNavigateBackToIntake={step === 'config' || step === 'results'}
+          canNavigateBackToIntake={apiBankOpen || step === 'config' || step === 'results'}
           onLogoClick={() => {
             setAiError(null);
+            setApiBankOpen(false);
             setStep('intake');
             window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          apiBankSummary={apiBank.summary}
+          apiBankOpen={apiBankOpen}
+          onOpenApiBank={() => {
+            setAiError(null);
+            setApiBankInitialTab('keys');
+            setApiBankOpen((prev) => !prev);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onPreloadApiBank={() => {
+            void loadApiKeyBankPage();
           }}
           historyCount={historyEntries.length}
           onOpenHistory={() => setHistoryOpen(true)}
@@ -810,126 +845,150 @@ export default function App() {
           <ErrorBoundary onResetSession={handleNewQuiz}>
             <Suspense fallback={<RouteLoadingFallback />}>
               <AnimatePresence mode="wait" custom={stepDirectionRef.current}>
-                {step === 'intake' && (
-                  <IntakePage
-                    key="step-intake"
-                    topic={topic}
-                    onTopicChange={setTopic}
-                    materialContext={materialContext}
-                    onMaterialContextChange={setMaterialContext}
-                    sourceStrictness={config.sourceStrictness}
-                    onSourceStrictnessChange={(sourceStrictness) =>
-                      handleConfigChange({ sourceStrictness })
-                    }
-                    materials={materials}
-                    onAddFiles={handleAddFiles}
-                    onRemoveMaterial={handleRemoveMaterial}
-                    onClearMaterials={handleClearMaterials}
-                    onContinue={() => {
-                      setAiError(null);
-                      setStep('config');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                  />
-                )}
-
-                {step === 'config' && (
-                  <ConfigPage
-                    key="step-config"
-                    topic={topic}
-                    materialContext={materialContext}
-                    materials={materials}
-                    config={config}
-                    onConfigChange={handleConfigChange}
-                    onResetConfig={handleResetConfig}
-                    rememberKey={rememberKey}
-                    onRememberKeyChange={setRememberKey}
-                    onClearApiKey={handleClearApiKey}
+                {apiBankOpen ? (
+                  <ApiKeyBankPage
+                    key="view-api-key-bank"
+                    bank={apiBank}
+                    activeModel={config.model}
+                    backLabel={apiBankBackLabel}
+                    initialTab={apiBankInitialTab}
                     onBack={() => {
-                      setAiError(null);
-                      setStep('intake');
+                      setApiBankOpen(false);
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    onGenerate={handleGenerateQuiz}
                   />
-                )}
+                ) : (
+                  <>
+                    {step === 'intake' && (
+                      <IntakePage
+                        key="step-intake"
+                        topic={topic}
+                        onTopicChange={setTopic}
+                        materialContext={materialContext}
+                        onMaterialContextChange={setMaterialContext}
+                        sourceStrictness={config.sourceStrictness}
+                        onSourceStrictnessChange={(sourceStrictness) =>
+                          handleConfigChange({ sourceStrictness })
+                        }
+                        materials={materials}
+                        onAddFiles={handleAddFiles}
+                        onRemoveMaterial={handleRemoveMaterial}
+                        onClearMaterials={handleClearMaterials}
+                        onContinue={() => {
+                          setAiError(null);
+                          setStep('config');
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                      />
+                    )}
 
-                {step === 'generating' && (
-                  <QuizGenerationLoader
-                    key="step-generating"
-                    progress={generationProgress}
-                    config={config}
-                    fileCount={materials.filter((m) => m.status === 'ready').length}
-                    onCancel={handleCancelGeneration}
-                  />
-                )}
+                    {step === 'config' && (
+                      <ConfigPage
+                        key="step-config"
+                        topic={topic}
+                        materialContext={materialContext}
+                        materials={materials}
+                        config={config}
+                        onConfigChange={handleConfigChange}
+                        onResetConfig={handleResetConfig}
+                        apiBankSummary={apiBank.summary}
+                        onOpenApiBank={handleOpenApiBank}
+                        onPreloadApiBank={() => {
+                          void loadApiKeyBankPage();
+                        }}
+                        onQuickAddApiKey={handleQuickAddApiKey}
+                        onBack={() => {
+                          setAiError(null);
+                          setStep('intake');
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        onGenerate={handleGenerateQuiz}
+                      />
+                    )}
 
-                {step === 'taking' && quiz && (
-                  <QuizTakingPage
-                    key={`step-taking-${quiz.createdAt}`}
-                    quiz={quiz}
-                    config={config}
-                    answers={answers}
-                    currentIndex={currentIndex}
-                    onCurrentIndexChange={setCurrentIndex}
-                    flaggedIds={flaggedIds}
-                    onToggleFlag={handleToggleFlag}
-                    checkedQuestionIds={checkedQuestionIds}
-                    onMarkChecked={handleMarkChecked}
-                    instantEvaluations={instantEvaluations}
-                    onEvaluateSingleWithAi={handleEvaluateSingleWithAi}
-                    gradingSingleQuestionId={gradingSingleQuestionId}
-                    initialElapsedSeconds={elapsedSeconds}
-                    onElapsedChange={setElapsedSeconds}
-                    initialQuestionElapsedSeconds={questionElapsedSeconds}
-                    onQuestionElapsedChange={setQuestionElapsedSeconds}
-                    awaitingEvalRetry={awaitingEvalRetry}
-                    onRetryEvaluation={handleRetryEvaluation}
-                    onAnswerChange={handleAnswerChange}
-                    onSubmitQuiz={handleSubmitQuiz}
-                    onAbortQuiz={handleAbortQuiz}
-                    onUrgencyChange={setTakingTimerUrgency}
-                    headerTimerSlot={headerTimerSlot}
-                  />
-                )}
+                    {step === 'generating' && (
+                      <QuizGenerationLoader
+                        key="step-generating"
+                        progress={generationProgress}
+                        config={config}
+                        fileCount={materials.filter((m) => m.status === 'ready').length}
+                        onCancel={handleCancelGeneration}
+                      />
+                    )}
 
-                {step === 'evaluating' && (
-                  <QuizEvaluationLoader
-                    key="step-evaluating"
-                    progress={evaluationProgress}
-                    config={config}
-                    onCancel={handleCancelEvaluation}
-                  />
-                )}
+                    {step === 'taking' && quiz && (
+                      <QuizTakingPage
+                        key={`step-taking-${quiz.createdAt}`}
+                        quiz={quiz}
+                        config={config}
+                        answers={answers}
+                        currentIndex={currentIndex}
+                        onCurrentIndexChange={setCurrentIndex}
+                        flaggedIds={flaggedIds}
+                        onToggleFlag={handleToggleFlag}
+                        checkedQuestionIds={checkedQuestionIds}
+                        onMarkChecked={handleMarkChecked}
+                        instantEvaluations={instantEvaluations}
+                        onEvaluateSingleWithAi={handleEvaluateSingleWithAi}
+                        gradingSingleQuestionId={gradingSingleQuestionId}
+                        hasUsableApiKey={apiBank.summary.hasUsableKey}
+                        initialElapsedSeconds={elapsedSeconds}
+                        onElapsedChange={setElapsedSeconds}
+                        initialQuestionElapsedSeconds={questionElapsedSeconds}
+                        onQuestionElapsedChange={setQuestionElapsedSeconds}
+                        awaitingEvalRetry={awaitingEvalRetry}
+                        onRetryEvaluation={handleRetryEvaluation}
+                        onAnswerChange={handleAnswerChange}
+                        onSubmitQuiz={handleSubmitQuiz}
+                        onAbortQuiz={handleAbortQuiz}
+                        onUrgencyChange={setTakingTimerUrgency}
+                        headerTimerSlot={headerTimerSlot}
+                      />
+                    )}
 
-                {step === 'results' && result && (
-                  <ResultPage
-                    key={`step-results-${result.quiz.createdAt}-${result.completedAt}`}
-                    result={result}
-                    attempts={findHistoryEntryForResult(historyEntries, result)?.attempts ?? []}
-                    canUseRemedialAi={config.apiKey.trim().length > 0}
-                    hasActiveSourceMaterials={
-                      topic.trim().length > 0 ||
-                      materialContext.trim().length > 0 ||
-                      materials.length > 0
-                    }
-                    onRetake={handleRetake}
-                    onDrillWrong={() => handleDrillWrong()}
-                    onGenerateRemedialAi={handleGenerateRemedialAi}
-                    onReconfigure={handleReconfigure}
-                    onNewQuiz={handleNewQuiz}
-                  />
+                    {step === 'evaluating' && (
+                      <QuizEvaluationLoader
+                        key="step-evaluating"
+                        progress={evaluationProgress}
+                        config={config}
+                        onCancel={handleCancelEvaluation}
+                      />
+                    )}
+
+                    {step === 'results' && result && (
+                      <ResultPage
+                        key={`step-results-${result.quiz.createdAt}-${result.completedAt}`}
+                        result={result}
+                        attempts={findHistoryEntryForResult(historyEntries, result)?.attempts ?? []}
+                        canUseRemedialAi={apiBank.summary.hasUsableKey}
+                        hasActiveSourceMaterials={
+                          topic.trim().length > 0 ||
+                          materialContext.trim().length > 0 ||
+                          materials.length > 0
+                        }
+                        onRetake={handleRetake}
+                        onDrillWrong={() => handleDrillWrong()}
+                        onGenerateRemedialAi={handleGenerateRemedialAi}
+                        onReconfigure={handleReconfigure}
+                        onNewQuiz={handleNewQuiz}
+                      />
+                    )}
+                  </>
                 )}
               </AnimatePresence>
             </Suspense>
           </ErrorBoundary>
         </main>
 
-        {/* Windowed AI Error Feedback Modal (Coba Lagi & Kembali) */}
+        {/* Windowed AI Error Feedback Modal (Coba Lagi, Bank API Key & Kembali) */}
         <AiErrorModal
           error={aiError}
           onRetry={handleRetryAiError}
           onBack={handleDismissAiError}
+          onOpenApiBank={() => {
+            setAiError(null);
+            handleOpenApiBank('keys');
+          }}
         />
 
         {/* Local Quiz History Modal */}
@@ -938,9 +997,18 @@ export default function App() {
             open={historyOpen}
             entries={historyEntries}
             onClose={() => setHistoryOpen(false)}
-            onOpenResult={handleOpenHistoryResult}
-            onRetakeEntry={handleRetakeHistoryEntry}
-            onDrillWrongEntry={handleDrillWrongHistoryEntry}
+            onOpenResult={(entry) => {
+              setApiBankOpen(false);
+              handleOpenHistoryResult(entry);
+            }}
+            onRetakeEntry={(entry) => {
+              setApiBankOpen(false);
+              handleRetakeHistoryEntry(entry);
+            }}
+            onDrillWrongEntry={(entry) => {
+              setApiBankOpen(false);
+              handleDrillWrongHistoryEntry(entry);
+            }}
             onDeleteEntry={(id) => setHistoryEntries(deleteQuizHistoryEntry(id))}
             onClearAll={() => setHistoryEntries(clearAllQuizHistory())}
           />

@@ -1,5 +1,12 @@
 import { getEffortApiValue } from '../constants/models';
 import type {
+  ApiKeyErrorKind,
+  ApiKeyExecutor,
+  ApiKeyFailoverNotice,
+  ApiKeyOperationType,
+  SelectedApiKeyContext,
+} from '../types/apiKeyBank';
+import type {
   AIModelId,
   EvaluationProgress,
   GeneratedQuiz,
@@ -12,6 +19,12 @@ import type {
   UploadedMaterial,
   UserAnswerMap,
 } from '../types/quiz';
+import { maskApiKey } from './apiKeyCrypto';
+import {
+  GeminiApiError,
+  classifyGeminiHttpError,
+  formatGeminiHttpErrorMessage,
+} from './apiKeyRouter';
 import { fileToBase64 } from './fileProcessor';
 import {
   deleteGeminiFile,
@@ -61,6 +74,15 @@ export interface ApiKeyTestResult {
   ok: boolean;
   message: string;
   modelDisplayName?: string;
+  latencyMs?: number;
+  httpStatus?: number;
+  errorKind?: ApiKeyErrorKind;
+}
+
+function nowMs(): number {
+  return typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? performance.now()
+    : Date.now();
 }
 
 function parseJsonSafely<T>(rawText: string): T {
@@ -80,23 +102,7 @@ function parseJsonSafely<T>(rawText: string): T {
 }
 
 function formatApiError(status: number, rawMessage: string, model: string): string {
-  const detail = rawMessage ? ` (${rawMessage})` : '';
-  if (status === 400) {
-    return `Permintaan ditolak oleh Gemini API${detail}. Periksa format file atau konfigurasi Anda.`;
-  }
-  if (status === 401 || status === 403) {
-    return `API Key tidak valid atau tidak memiliki izin akses untuk model ${model}${detail}.`;
-  }
-  if (status === 404) {
-    return `Model "${model}" tidak ditemukan pada akun/endpoint API Key Anda${detail}.`;
-  }
-  if (status === 429) {
-    return `Batas kuota atau rate limit API tercapai${detail}. Tunggu beberapa saat lalu coba lagi.`;
-  }
-  if (status >= 500) {
-    return `Server Google Gemini sedang mengalami gangguan sementara (HTTP ${status})${detail}.`;
-  }
-  return `Terjadi kesalahan Gemini API (HTTP ${status})${detail}.`;
+  return formatGeminiHttpErrorMessage(status, rawMessage, model);
 }
 
 /**
@@ -109,10 +115,15 @@ export async function testGeminiApiKey(
 ): Promise<ApiKeyTestResult> {
   const trimmedKey = apiKey.trim();
   if (!trimmedKey) {
-    return { ok: false, message: 'Masukkan Gemini API Key terlebih dahulu.' };
+    return {
+      ok: false,
+      message: 'Masukkan Gemini API Key terlebih dahulu.',
+      errorKind: 'auth',
+    };
   }
 
   const url = `${GEMINI_API_BASE}/${encodeURIComponent(model)}`;
+  const startedAt = nowMs();
 
   let response: Response;
   try {
@@ -124,15 +135,20 @@ export async function testGeminiApiKey(
       signal,
     });
   } catch (err) {
+    const latencyMs = Math.max(1, Math.round(nowMs() - startedAt));
     if (err instanceof DOMException && err.name === 'AbortError') {
-      return { ok: false, message: 'Pengujian koneksi dibatalkan.' };
+      return { ok: false, message: 'Pengujian koneksi dibatalkan.', latencyMs };
     }
     return {
       ok: false,
       message: 'Gagal terhubung ke Google Gemini API. Periksa koneksi internet Anda.',
+      latencyMs,
+      httpStatus: 0,
+      errorKind: 'network',
     };
   }
 
+  const latencyMs = Math.max(1, Math.round(nowMs() - startedAt));
   const data = (await response.json().catch(() => ({}))) as {
     displayName?: string;
     name?: string;
@@ -140,16 +156,26 @@ export async function testGeminiApiKey(
   };
 
   if (!response.ok) {
+    const classified = classifyGeminiHttpError(
+      response.status,
+      data.error?.message ?? '',
+      model
+    );
     return {
       ok: false,
-      message: formatApiError(response.status, data.error?.message ?? '', model),
+      message: classified.userMessage,
+      latencyMs,
+      httpStatus: response.status,
+      errorKind: classified.errorKind,
     };
   }
 
   return {
     ok: true,
     modelDisplayName: data.displayName || model,
-    message: `API Key valid · Model ${data.displayName || model} siap digunakan.`,
+    latencyMs,
+    httpStatus: response.status,
+    message: `API Key valid · Model ${data.displayName || model} siap digunakan (${latencyMs} ms).`,
   };
 }
 
@@ -237,6 +263,50 @@ export function prepareQuizSession(
   };
 }
 
+function createAbortError(): Error {
+  const err = new Error('Proses dibatalkan oleh pengguna.');
+  err.name = 'AbortError';
+  return err;
+}
+
+async function runWithOptionalExecutor<T>(params: {
+  apiKeyExecutor?: ApiKeyExecutor;
+  fallbackApiKey: string;
+  model: AIModelId;
+  operation: ApiKeyOperationType;
+  signal?: AbortSignal;
+  onAttemptStart?: (ctx: SelectedApiKeyContext) => void;
+  onFailover?: (notice: ApiKeyFailoverNotice) => void;
+  task: (ctx: SelectedApiKeyContext) => Promise<T>;
+}): Promise<T> {
+  if (params.apiKeyExecutor) {
+    const out = await params.apiKeyExecutor({
+      model: params.model,
+      operation: params.operation,
+      signal: params.signal,
+      onAttemptStart: params.onAttemptStart,
+      onFailover: params.onFailover,
+      task: params.task,
+    });
+    return out.result;
+  }
+
+  const trimmed = params.fallbackApiKey.trim();
+  if (!trimmed) {
+    throw new Error('Masukkan Gemini API Key terlebih dahulu di Bank API Key.');
+  }
+  const fallbackCtx: SelectedApiKeyContext = {
+    entryId: 'direct',
+    label: 'API Key Langsung',
+    maskedKey: maskApiKey(trimmed),
+    apiKey: trimmed,
+    attemptIndex: 0,
+    totalCandidates: 1,
+  };
+  params.onAttemptStart?.(fallbackCtx);
+  return params.task(fallbackCtx);
+}
+
 async function callGeminiGenerateContent(params: {
   apiKey: string;
   model: QuizConfig['model'];
@@ -280,15 +350,25 @@ async function callGeminiGenerateContent(params: {
     });
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
-      throw new Error('Proses dibatalkan oleh pengguna.');
+      throw createAbortError();
     }
-    throw new Error('Gagal terhubung ke server Google Gemini. Periksa koneksi internet Anda.');
+    throw new GeminiApiError({
+      status: 0,
+      rawMessage: err instanceof Error ? err.message : 'Network error',
+      model: params.model,
+    });
   }
 
   const data = (await response.json().catch(() => ({}))) as GeminiGenerateResponse;
 
   if (!response.ok) {
-    throw new Error(formatApiError(response.status, data.error?.message ?? '', params.model));
+    throw new GeminiApiError({
+      status: response.status,
+      rawMessage: data.error?.message ?? '',
+      model: params.model,
+      retryAfterHeader: response.headers.get('retry-after'),
+      userMessage: formatApiError(response.status, data.error?.message ?? '', params.model),
+    });
   }
 
   const candidate = data.candidates?.[0];
@@ -318,6 +398,8 @@ async function callGeminiStreamGenerateContent(params: {
   parts: GeminiContentPart[];
   responseSchema: Record<string, unknown>;
   targetQuestionCount: number;
+  activeKeyLabel?: string;
+  failoverNotice?: string;
   onProgress?: (progress: GenerationProgress) => void;
   signal?: AbortSignal;
 }): Promise<string> {
@@ -355,14 +437,24 @@ async function callGeminiStreamGenerateContent(params: {
     });
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
-      throw new Error('Proses dibatalkan oleh pengguna.');
+      throw createAbortError();
     }
-    throw new Error('Gagal terhubung ke server Google Gemini. Periksa koneksi internet Anda.');
+    throw new GeminiApiError({
+      status: 0,
+      rawMessage: err instanceof Error ? err.message : 'Network error',
+      model: params.model,
+    });
   }
 
   if (!response.ok) {
     const errData = (await response.json().catch(() => ({}))) as GeminiGenerateResponse;
-    throw new Error(formatApiError(response.status, errData.error?.message ?? '', params.model));
+    throw new GeminiApiError({
+      status: response.status,
+      rawMessage: errData.error?.message ?? '',
+      model: params.model,
+      retryAfterHeader: response.headers.get('retry-after'),
+      userMessage: formatApiError(response.status, errData.error?.message ?? '', params.model),
+    });
   }
 
   if (!response.body || typeof response.body.getReader !== 'function') {
@@ -390,9 +482,12 @@ async function callGeminiStreamGenerateContent(params: {
     }
 
     if (chunk.error?.message) {
-      throw new Error(
-        formatApiError(chunk.error.code ?? 500, chunk.error.message, params.model)
-      );
+      throw new GeminiApiError({
+        status: chunk.error.code ?? 500,
+        rawMessage: chunk.error.message,
+        model: params.model,
+        userMessage: formatApiError(chunk.error.code ?? 500, chunk.error.message, params.model),
+      });
     }
 
     const candidate = chunk.candidates?.[0];
@@ -410,6 +505,8 @@ async function callGeminiStreamGenerateContent(params: {
             detail: 'AI sedang memetakan konsep kunci dan kalibrasi soal...',
             generatedQuestionCount: 0,
             targetQuestionCount: params.targetQuestionCount,
+            activeKeyLabel: params.activeKeyLabel,
+            failoverNotice: params.failoverNotice,
           });
         }
         continue;
@@ -437,6 +534,8 @@ async function callGeminiStreamGenerateContent(params: {
                 : 'Streaming struktur kuis secara langsung dari Gemini AI...',
             generatedQuestionCount: count,
             targetQuestionCount: params.targetQuestionCount,
+            activeKeyLabel: params.activeKeyLabel,
+            failoverNotice: params.failoverNotice,
           });
         }
       }
@@ -464,7 +563,7 @@ async function callGeminiStreamGenerateContent(params: {
     }
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
-      throw new Error('Proses dibatalkan oleh pengguna.');
+      throw createAbortError();
     }
     throw err;
   } finally {
@@ -560,157 +659,219 @@ export async function generateQuizWithAI(params: {
   materials: UploadedMaterial[];
   config: QuizConfig;
   onProgress?: (progress: GenerationProgress) => void;
+  apiKeyExecutor?: ApiKeyExecutor;
   signal?: AbortSignal;
 }): Promise<GeneratedQuiz> {
-  const { topic, materialContext = '', materials, config, onProgress, signal } = params;
+  const {
+    topic,
+    materialContext = '',
+    materials,
+    config,
+    onProgress,
+    apiKeyExecutor,
+    signal,
+  } = params;
   const readyMaterials = materials.filter((m) => m.status === 'ready');
-  const uploadedRefs: GeminiUploadedFileRef[] = [];
 
-  try {
-    onProgress?.({
-      stage: 'preparing',
-      message: 'Menyiapkan materi dan parameter kuis',
-      detail: 'Menyusun konteks sumber dan kalibrasi instruksi AI...',
-      generatedQuestionCount: 0,
-      targetQuestionCount: config.questionCount,
-    });
+  onProgress?.({
+    stage: 'preparing',
+    message: 'Menyiapkan materi dan parameter kuis',
+    detail: 'Menyusun konteks sumber dan kalibrasi instruksi AI...',
+    generatedQuestionCount: 0,
+    targetQuestionCount: config.questionCount,
+  });
 
-    const parts: GeminiContentPart[] = [];
-    const nativeFiles = readyMaterials.filter((m) => m.isNativeMultimodal);
+  const nativeFiles = readyMaterials.filter((m) => m.isNativeMultimodal);
+  const inlineParts: GeminiContentPart[] = [];
+  const filesApiMaterials: Array<{ mat: UploadedMaterial; index: number }> = [];
 
-    for (let i = 0; i < nativeFiles.length; i++) {
-      if (signal?.aborted) {
-        throw new Error('Proses dibatalkan oleh pengguna.');
-      }
-
-      const mat = nativeFiles[i];
-      const useFilesApi =
-        mat.category === 'video' ||
-        mat.category === 'audio' ||
-        mat.size > INLINE_DATA_MAX_BYTES;
-
-      if (useFilesApi) {
-        onProgress?.({
-          stage: 'uploading',
-          message: `Mengunggah file multimodal (${i + 1}/${nativeFiles.length})`,
-          detail: mat.name,
-          fileIndex: i + 1,
-          fileTotal: nativeFiles.length,
-        });
-
-        const uploaded = await uploadToGeminiFiles(
-          mat.file,
-          mat.mimeType,
-          config.apiKey,
-          (statusMsg) => {
-            onProgress?.({
-              stage: 'uploading',
-              message: `Mengunggah & memproses media (${i + 1}/${nativeFiles.length})`,
-              detail: statusMsg,
-              fileIndex: i + 1,
-              fileTotal: nativeFiles.length,
-            });
-          },
-          signal
-        );
-
-        uploadedRefs.push(uploaded);
-        parts.push({
-          fileData: {
-            mimeType: uploaded.mimeType,
-            fileUri: uploaded.uri,
-          },
-        });
-      } else {
-        onProgress?.({
-          stage: 'uploading',
-          message: `Memindai lampiran (${i + 1}/${nativeFiles.length})`,
-          detail: mat.name,
-          fileIndex: i + 1,
-          fileTotal: nativeFiles.length,
-        });
-        const base64 = await fileToBase64(mat.file);
-        parts.push({
-          inlineData: {
-            mimeType: mat.mimeType,
-            data: base64,
-          },
-        });
-      }
+  for (let i = 0; i < nativeFiles.length; i++) {
+    if (signal?.aborted) {
+      throw createAbortError();
     }
 
-    const { systemInstruction, userPrompt, responseSchema } = buildQuizGenerationPrompts(
-      topic,
-      readyMaterials,
-      config,
-      materialContext
-    );
+    const mat = nativeFiles[i];
+    const useFilesApi =
+      mat.category === 'video' ||
+      mat.category === 'audio' ||
+      mat.size > INLINE_DATA_MAX_BYTES;
 
-    parts.push({ text: userPrompt });
-
-    onProgress?.({
-      stage: 'analyzing',
-      message: 'Menganalisis inti materi & struktur konsep',
-      detail: 'Model AI sedang memetakan topik kunci dan tingkat kedalaman soal...',
-      generatedQuestionCount: 0,
-      targetQuestionCount: config.questionCount,
-    });
-
-    const rawJsonText = await callGeminiStreamGenerateContent({
-      apiKey: config.apiKey,
-      model: config.model,
-      effort: config.effort,
-      systemInstruction,
-      parts,
-      responseSchema,
-      targetQuestionCount: config.questionCount,
-      onProgress,
-      signal,
-    });
-
-    onProgress?.({
-      stage: 'validating',
-      message: 'Memvalidasi format soal & kunci jawaban',
-      detail: 'Memeriksa integritas setiap butir pertanyaan dan pembahasan...',
-      generatedQuestionCount: config.questionCount,
-      targetQuestionCount: config.questionCount,
-    });
-
-    const parsed = parseJsonSafely<{
-      title?: string;
-      summary?: string;
-      questions?: QuizQuestion[];
-    }>(rawJsonText);
-
-    if (!Array.isArray(parsed.questions) || parsed.questions.length === 0) {
-      throw new Error('AI tidak menghasilkan butir soal. Coba perjelas topik atau materi Anda.');
-    }
-
-    const questions = normalizeQuizQuestions(parsed.questions, config);
-    const fallbackTitle =
-      topic.trim().slice(0, 60) || materialContext.trim().slice(0, 60) || 'Kuis AI QuizLab';
-
-    const baseQuiz: GeneratedQuiz = {
-      title: String(parsed.title ?? '').trim() || fallbackTitle,
-      summary: String(parsed.summary ?? '').trim(),
-      quizType: config.quizType,
-      language: config.language,
-      questions,
-      createdAt: Date.now(),
-    };
-
-    return prepareQuizSession(baseQuiz, {
-      shuffleQuestions: true,
-      shuffleOptions: true,
-    });
-  } finally {
-    // Clean up temporary Gemini Files API uploads best-effort
-    if (uploadedRefs.length > 0) {
-      await Promise.allSettled(
-        uploadedRefs.map((ref) => deleteGeminiFile(ref.name, config.apiKey))
-      );
+    if (useFilesApi) {
+      filesApiMaterials.push({ mat, index: i });
+    } else {
+      onProgress?.({
+        stage: 'uploading',
+        message: `Memindai lampiran (${i + 1}/${nativeFiles.length})`,
+        detail: mat.name,
+        fileIndex: i + 1,
+        fileTotal: nativeFiles.length,
+      });
+      const base64 = await fileToBase64(mat.file);
+      inlineParts.push({
+        inlineData: {
+          mimeType: mat.mimeType,
+          data: base64,
+        },
+      });
     }
   }
+
+  const { systemInstruction, userPrompt, responseSchema } = buildQuizGenerationPrompts(
+    topic,
+    readyMaterials,
+    config,
+    materialContext
+  );
+
+  let currentKeyLabel: string | undefined;
+  let currentFailoverNotice: string | undefined;
+
+  const rawJsonText = await runWithOptionalExecutor({
+    apiKeyExecutor,
+    fallbackApiKey: config.apiKey,
+    model: config.model,
+    operation: 'generate',
+    signal,
+    onAttemptStart: (ctx) => {
+      currentKeyLabel = ctx.label;
+    },
+    onFailover: (notice) => {
+      currentKeyLabel = notice.toKeyLabel;
+      currentFailoverNotice = `Beralih otomatis dari ${notice.fromKeyLabel} ke ${notice.toKeyLabel} (${notice.reason})`;
+      onProgress?.({
+        stage: filesApiMaterials.length > 0 ? 'uploading' : 'analyzing',
+        message: `Failover otomatis ke ${notice.toKeyLabel}`,
+        detail: currentFailoverNotice,
+        generatedQuestionCount: 0,
+        targetQuestionCount: config.questionCount,
+        activeKeyLabel: notice.toKeyLabel,
+        failoverNotice: currentFailoverNotice,
+      });
+    },
+    task: async (ctx) => {
+      // Files uploaded via Gemini Files API belong to the uploading API key's project;
+      // keep uploads isolated per attempt so failover always succeeds cleanly.
+      const uploadedRefs: GeminiUploadedFileRef[] = [];
+      try {
+        const filesApiParts: GeminiContentPart[] = [];
+
+        for (const { mat, index } of filesApiMaterials) {
+          if (signal?.aborted) {
+            throw createAbortError();
+          }
+          onProgress?.({
+            stage: 'uploading',
+            message: `Mengunggah file multimodal (${index + 1}/${nativeFiles.length})`,
+            detail: mat.name,
+            fileIndex: index + 1,
+            fileTotal: nativeFiles.length,
+            activeKeyLabel: ctx.label,
+            failoverNotice: currentFailoverNotice,
+          });
+
+          const uploaded = await uploadToGeminiFiles(
+            mat.file,
+            mat.mimeType,
+            ctx.apiKey,
+            (statusMsg) => {
+              onProgress?.({
+                stage: 'uploading',
+                message: `Mengunggah & memproses media (${index + 1}/${nativeFiles.length})`,
+                detail: statusMsg,
+                fileIndex: index + 1,
+                fileTotal: nativeFiles.length,
+                activeKeyLabel: ctx.label,
+                failoverNotice: currentFailoverNotice,
+              });
+            },
+            signal
+          );
+
+          uploadedRefs.push(uploaded);
+          filesApiParts.push({
+            fileData: {
+              mimeType: uploaded.mimeType,
+              fileUri: uploaded.uri,
+            },
+          });
+        }
+
+        const attemptParts: GeminiContentPart[] = [
+          ...inlineParts,
+          ...filesApiParts,
+          { text: userPrompt },
+        ];
+
+        onProgress?.({
+          stage: 'analyzing',
+          message: 'Menganalisis inti materi & struktur konsep',
+          detail: 'Model AI sedang memetakan topik kunci dan tingkat kedalaman soal...',
+          generatedQuestionCount: 0,
+          targetQuestionCount: config.questionCount,
+          activeKeyLabel: ctx.label,
+          failoverNotice: currentFailoverNotice,
+        });
+
+        return await callGeminiStreamGenerateContent({
+          apiKey: ctx.apiKey,
+          model: config.model,
+          effort: config.effort,
+          systemInstruction,
+          parts: attemptParts,
+          responseSchema,
+          targetQuestionCount: config.questionCount,
+          activeKeyLabel: ctx.label,
+          failoverNotice: currentFailoverNotice,
+          onProgress,
+          signal,
+        });
+      } finally {
+        if (uploadedRefs.length > 0) {
+          await Promise.allSettled(
+            uploadedRefs.map((ref) => deleteGeminiFile(ref.name, ctx.apiKey))
+          );
+        }
+      }
+    },
+  });
+
+  onProgress?.({
+    stage: 'validating',
+    message: 'Memvalidasi format soal & kunci jawaban',
+    detail: 'Memeriksa integritas setiap butir pertanyaan dan pembahasan...',
+    generatedQuestionCount: config.questionCount,
+    targetQuestionCount: config.questionCount,
+    activeKeyLabel: currentKeyLabel,
+    failoverNotice: currentFailoverNotice,
+  });
+
+  const parsed = parseJsonSafely<{
+    title?: string;
+    summary?: string;
+    questions?: QuizQuestion[];
+  }>(rawJsonText);
+
+  if (!Array.isArray(parsed.questions) || parsed.questions.length === 0) {
+    throw new Error('AI tidak menghasilkan butir soal. Coba perjelas topik atau materi Anda.');
+  }
+
+  const questions = normalizeQuizQuestions(parsed.questions, config);
+  const fallbackTitle =
+    topic.trim().slice(0, 60) || materialContext.trim().slice(0, 60) || 'Kuis AI QuizLab';
+
+  const baseQuiz: GeneratedQuiz = {
+    title: String(parsed.title ?? '').trim() || fallbackTitle,
+    summary: String(parsed.summary ?? '').trim(),
+    quizType: config.quizType,
+    language: config.language,
+    questions,
+    createdAt: Date.now(),
+  };
+
+  return prepareQuizSession(baseQuiz, {
+    shuffleQuestions: true,
+    shuffleOptions: true,
+  });
 }
 
 export async function generateRemedialQuizWithAI(params: {
@@ -718,9 +879,10 @@ export async function generateRemedialQuizWithAI(params: {
   config: QuizConfig;
   remedialCount: number;
   onProgress?: (progress: GenerationProgress) => void;
+  apiKeyExecutor?: ApiKeyExecutor;
   signal?: AbortSignal;
 }): Promise<GeneratedQuiz> {
-  const { result, config, remedialCount, onProgress, signal } = params;
+  const { result, config, remedialCount, onProgress, apiKeyExecutor, signal } = params;
 
   onProgress?.({
     stage: 'analyzing',
@@ -736,16 +898,45 @@ export async function generateRemedialQuizWithAI(params: {
     remedialCount
   );
 
-  const rawJsonText = await callGeminiStreamGenerateContent({
-    apiKey: config.apiKey,
+  let currentKeyLabel: string | undefined;
+  let currentFailoverNotice: string | undefined;
+
+  const rawJsonText = await runWithOptionalExecutor({
+    apiKeyExecutor,
+    fallbackApiKey: config.apiKey,
     model: config.model,
-    effort: config.effort,
-    systemInstruction,
-    parts: [{ text: userPrompt }],
-    responseSchema,
-    targetQuestionCount: remedialCount,
-    onProgress,
+    operation: 'remedial',
     signal,
+    onAttemptStart: (ctx) => {
+      currentKeyLabel = ctx.label;
+    },
+    onFailover: (notice) => {
+      currentKeyLabel = notice.toKeyLabel;
+      currentFailoverNotice = `Beralih otomatis dari ${notice.fromKeyLabel} ke ${notice.toKeyLabel} (${notice.reason})`;
+      onProgress?.({
+        stage: 'analyzing',
+        message: `Failover otomatis ke ${notice.toKeyLabel}`,
+        detail: currentFailoverNotice,
+        generatedQuestionCount: 0,
+        targetQuestionCount: remedialCount,
+        activeKeyLabel: notice.toKeyLabel,
+        failoverNotice: currentFailoverNotice,
+      });
+    },
+    task: (ctx) =>
+      callGeminiStreamGenerateContent({
+        apiKey: ctx.apiKey,
+        model: config.model,
+        effort: config.effort,
+        systemInstruction,
+        parts: [{ text: userPrompt }],
+        responseSchema,
+        targetQuestionCount: remedialCount,
+        activeKeyLabel: ctx.label,
+        failoverNotice: currentFailoverNotice,
+        onProgress,
+        signal,
+      }),
   });
 
   onProgress?.({
@@ -754,6 +945,8 @@ export async function generateRemedialQuizWithAI(params: {
     detail: 'Memeriksa integritas soal & pembahasan...',
     generatedQuestionCount: remedialCount,
     targetQuestionCount: remedialCount,
+    activeKeyLabel: currentKeyLabel,
+    failoverNotice: currentFailoverNotice,
   });
 
   const parsed = parseJsonSafely<{
@@ -795,14 +988,18 @@ export async function evaluateOpenAnswersWithAI(params: {
   answers: UserAnswerMap;
   config: QuizConfig;
   onProgress?: (progress: EvaluationProgress) => void;
+  apiKeyExecutor?: ApiKeyExecutor;
   signal?: AbortSignal;
 }): Promise<QuestionEvaluation[]> {
-  const { quiz, answers, config, onProgress, signal } = params;
+  const { quiz, answers, config, onProgress, apiKeyExecutor, signal } = params;
   const totalCount = quiz.questions.length;
   const answeredCount = quiz.questions.filter((q) => {
     const val = answers[q.id];
     return typeof val === 'string' && val.trim().length > 0;
   }).length;
+
+  let currentKeyLabel: string | undefined;
+  let currentFailoverNotice: string | undefined;
 
   onProgress?.({
     stage: 'scanning',
@@ -825,19 +1022,45 @@ export async function evaluateOpenAnswersWithAI(params: {
       detail: 'Menimbang ketepatan konsep, kelengkapan argumen, dan poin rubrik...',
       answeredCount,
       totalCount,
+      activeKeyLabel: currentKeyLabel,
+      failoverNotice: currentFailoverNotice,
     });
   }, 2400);
 
   let rawJsonText: string;
   try {
-    rawJsonText = await callGeminiGenerateContent({
-      apiKey: config.apiKey,
+    rawJsonText = await runWithOptionalExecutor({
+      apiKeyExecutor,
+      fallbackApiKey: config.apiKey,
       model: config.model,
-      effort: config.effort,
-      systemInstruction,
-      parts: [{ text: userPrompt }],
-      responseSchema,
+      operation: 'evaluate',
       signal,
+      onAttemptStart: (ctx) => {
+        currentKeyLabel = ctx.label;
+      },
+      onFailover: (notice) => {
+        currentKeyLabel = notice.toKeyLabel;
+        currentFailoverNotice = `Beralih otomatis dari ${notice.fromKeyLabel} ke ${notice.toKeyLabel} (${notice.reason})`;
+        onProgress?.({
+          stage: 'calibrating',
+          message: `Failover otomatis ke ${notice.toKeyLabel}`,
+          detail: currentFailoverNotice,
+          answeredCount,
+          totalCount,
+          activeKeyLabel: notice.toKeyLabel,
+          failoverNotice: currentFailoverNotice,
+        });
+      },
+      task: (ctx) =>
+        callGeminiGenerateContent({
+          apiKey: ctx.apiKey,
+          model: config.model,
+          effort: config.effort,
+          systemInstruction,
+          parts: [{ text: userPrompt }],
+          responseSchema,
+          signal,
+        }),
     });
   } finally {
     window.clearTimeout(stageTimer);
@@ -849,6 +1072,8 @@ export async function evaluateOpenAnswersWithAI(params: {
     detail: 'Menggabungkan hasil evaluasi dengan pembahasan lengkap...',
     answeredCount,
     totalCount,
+    activeKeyLabel: currentKeyLabel,
+    failoverNotice: currentFailoverNotice,
   });
 
   const parsed = parseJsonSafely<{
@@ -879,9 +1104,10 @@ export async function evaluateSingleOpenAnswerWithAI(params: {
   question: QuizQuestion;
   userAnswer: string;
   config: QuizConfig;
+  apiKeyExecutor?: ApiKeyExecutor;
   signal?: AbortSignal;
 }): Promise<QuestionEvaluation> {
-  const { quiz, question, userAnswer, config, signal } = params;
+  const { quiz, question, userAnswer, config, apiKeyExecutor, signal } = params;
   const { systemInstruction, userPrompt, responseSchema } = buildSingleQuestionEvaluationPrompt(
     quiz,
     question,
@@ -889,14 +1115,22 @@ export async function evaluateSingleOpenAnswerWithAI(params: {
     config
   );
 
-  const rawJsonText = await callGeminiGenerateContent({
-    apiKey: config.apiKey,
+  const rawJsonText = await runWithOptionalExecutor({
+    apiKeyExecutor,
+    fallbackApiKey: config.apiKey,
     model: config.model,
-    effort: config.effort,
-    systemInstruction,
-    parts: [{ text: userPrompt }],
-    responseSchema,
+    operation: 'evaluate_single',
     signal,
+    task: (ctx) =>
+      callGeminiGenerateContent({
+        apiKey: ctx.apiKey,
+        model: config.model,
+        effort: config.effort,
+        systemInstruction,
+        parts: [{ text: userPrompt }],
+        responseSchema,
+        signal,
+      }),
   });
 
   const parsed = parseJsonSafely<{

@@ -214,6 +214,8 @@ export interface GenerationProgress {
   fileTotal?: number;
   generatedQuestionCount?: number;
   targetQuestionCount?: number;
+  activeKeyLabel?: string;
+  failoverNotice?: string;
 }
 
 export interface EvaluationProgress {
@@ -222,4 +224,6 @@ export interface EvaluationProgress {
   detail?: string;
   answeredCount: number;
   totalCount: number;
+  activeKeyLabel?: string;
+  failoverNotice?: string;
 }

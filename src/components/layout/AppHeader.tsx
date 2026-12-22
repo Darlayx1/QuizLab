@@ -1,7 +1,8 @@
 import { AnimatePresence, motion, useScroll, useSpring, useTransform } from 'framer-motion';
-import { History, Moon, Sun } from 'lucide-react';
+import { History, KeyRound, Lock, Moon, Sun } from 'lucide-react';
 import { SPRING_BOUNCY, SPRING_SNAPPY } from '../../constants/motion';
 import type { ThemeMode, ThemeToggleOrigin } from '../../hooks/useTheme';
+import type { ApiKeyBankSummary } from '../../types/apiKeyBank';
 import type { AppStep } from '../../types/quiz';
 
 interface AppHeaderProps {
@@ -13,6 +14,10 @@ interface AppHeaderProps {
   historyCount?: number;
   onOpenHistory?: () => void;
   onPreloadHistory?: () => void;
+  apiBankSummary?: ApiKeyBankSummary;
+  apiBankOpen?: boolean;
+  onOpenApiBank?: () => void;
+  onPreloadApiBank?: () => void;
   /** Callback ref hosting the mobile/tablet quiz timer portal during active quiz taking */
   timerSlotRef?: (node: HTMLDivElement | null) => void;
 }
@@ -26,11 +31,16 @@ export function AppHeader({
   historyCount = 0,
   onOpenHistory,
   onPreloadHistory,
+  apiBankSummary,
+  apiBankOpen = false,
+  onOpenApiBank,
+  onPreloadApiBank,
   timerSlotRef,
 }: AppHeaderProps) {
   const isBusy = step === 'generating' || step === 'evaluating';
   const canOpenHistory = !isBusy && step !== 'taking' && Boolean(onOpenHistory);
-  const showReadingProgress = step === 'config' || step === 'results';
+  const canOpenApiBank = !isBusy && step !== 'taking' && Boolean(onOpenApiBank);
+  const showReadingProgress = !apiBankOpen && (step === 'config' || step === 'results');
 
   const { scrollY, scrollYProgress } = useScroll();
   const hairlineOpacity = useTransform(scrollY, [0, 28], [0, 1]);
@@ -51,6 +61,20 @@ export function AppHeader({
       onToggleTheme();
     }
   };
+
+  const bankTone = apiBankSummary?.statusTone ?? 'empty';
+  const bankDotClass =
+    bankTone === 'ready'
+      ? 'bg-emerald-500 dark:bg-emerald-400'
+      : bankTone === 'locked'
+        ? 'bg-indigo-500 dark:bg-indigo-400'
+        : 'bg-amber-500 animate-pulse dark:bg-amber-400';
+
+  const bankAriaLabel = apiBankSummary
+    ? apiBankSummary.vaultStatus === 'locked'
+      ? 'Buka Bank API Key (Brankas terkunci)'
+      : `Buka Bank API Key (${apiBankSummary.readyKeys} dari ${apiBankSummary.totalKeys} key siap)`
+    : 'Buka Bank API Key';
 
   return (
     <header className="sticky top-0 z-30 bg-transparent backdrop-blur-xl">
@@ -97,6 +121,41 @@ export function AppHeader({
             data-testid="header-timer-slot"
             className="flex items-center empty:hidden"
           />
+
+          {canOpenApiBank && (
+            <motion.button
+              type="button"
+              whileHover={{ scale: 1.06 }}
+              whileTap={{ scale: 0.93 }}
+              transition={SPRING_SNAPPY}
+              onClick={onOpenApiBank}
+              onMouseEnter={onPreloadApiBank}
+              onFocus={onPreloadApiBank}
+              aria-label={bankAriaLabel}
+              aria-pressed={apiBankOpen}
+              title={bankAriaLabel}
+              className={`group relative flex h-10 w-10 items-center justify-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                apiBankOpen
+                  ? 'bg-indigo-600 text-white dark:bg-indigo-500'
+                  : 'bg-zinc-100/75 text-zinc-700 hover:bg-zinc-200/80 hover:text-zinc-950 dark:bg-zinc-900/75 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-50'
+              }`}
+            >
+              {apiBankSummary?.vaultStatus === 'locked' ? (
+                <Lock className="h-[18px] w-[18px]" />
+              ) : (
+                <KeyRound className="h-[18px] w-[18px] transition-transform duration-300 group-hover:-rotate-12" />
+              )}
+              {!apiBankOpen && (
+                <motion.span
+                  aria-hidden="true"
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  transition={SPRING_BOUNCY}
+                  className={`pointer-events-none absolute right-2 top-2 h-1.5 w-1.5 rounded-full ring-2 ring-white/80 dark:ring-zinc-900 ${bankDotClass}`}
+                />
+              )}
+            </motion.button>
+          )}
 
           {canOpenHistory && (
             <motion.button

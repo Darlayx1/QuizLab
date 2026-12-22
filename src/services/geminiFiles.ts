@@ -1,3 +1,5 @@
+import { GeminiApiError } from './apiKeyRouter';
+
 const GEMINI_UPLOAD_ENDPOINT =
   'https://generativelanguage.googleapis.com/upload/v1beta/files?uploadType=multipart';
 const GEMINI_FILES_BASE = 'https://generativelanguage.googleapis.com/v1beta';
@@ -110,9 +112,13 @@ export async function uploadToGeminiFiles(
     } catch {
       detail = await uploadResponse.text().catch(() => '');
     }
-    throw new Error(
-      `Gagal mengunggah "${file.name}" ke Gemini API (HTTP ${uploadResponse.status})${detail ? `: ${detail}` : ''}`
-    );
+    throw new GeminiApiError({
+      status: uploadResponse.status,
+      rawMessage: detail,
+      model: 'files-api',
+      retryAfterHeader: uploadResponse.headers.get('retry-after'),
+      userMessage: `Gagal mengunggah "${file.name}" ke Gemini API (HTTP ${uploadResponse.status})${detail ? `: ${detail}` : ''}`,
+    });
   }
 
   const rawData = (await uploadResponse.json()) as GeminiFileApiResponse;
@@ -153,9 +159,13 @@ export async function uploadToGeminiFiles(
       }
 
       if (!pollRes.ok) {
-        throw new Error(
-          `Gagal memeriksa status pemrosesan file "${file.name}" (HTTP ${pollRes.status}).`
-        );
+        throw new GeminiApiError({
+          status: pollRes.status,
+          rawMessage: '',
+          model: 'files-api',
+          retryAfterHeader: pollRes.headers.get('retry-after'),
+          userMessage: `Gagal memeriksa status pemrosesan file "${file.name}" (HTTP ${pollRes.status}).`,
+        });
       }
 
       const pollData = (await pollRes.json()) as GeminiFileApiResponse;

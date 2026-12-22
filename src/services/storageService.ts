@@ -38,7 +38,19 @@ export function loadConfigPrefs(): Partial<SavedConfigPrefs> | null {
 
 export function saveActiveSession(session: PersistedSessionState): void {
   try {
-    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+    const sanitizedSession: PersistedSessionState = session.result
+      ? {
+          ...session,
+          result: {
+            ...session.result,
+            config: {
+              ...session.result.config,
+              apiKey: '',
+            },
+          },
+        }
+      : session;
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(sanitizedSession));
   } catch {
     // Ignore storage quota errors
   }

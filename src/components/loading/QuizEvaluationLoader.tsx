@@ -100,12 +100,26 @@ export function QuizEvaluationLoader({
 
         {/* Status Headline */}
         <div className="text-center">
-          <div className="surface-control inline-flex items-center gap-2 rounded-full px-3 py-1 font-mono text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
+          <div className="surface-control inline-flex flex-wrap items-center justify-center gap-2 rounded-full px-3 py-1 font-mono text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
             <span>AI Grader · {getModelLabel(config.model)}</span>
+            {progress.activeKeyLabel && (
+              <>
+                <span>·</span>
+                <span className="text-emerald-700 dark:text-emerald-300">
+                  {progress.activeKeyLabel}
+                </span>
+              </>
+            )}
             <span>·</span>
             <span className="tabular-nums">{formatDurationClock(elapsed)}</span>
           </div>
+
+          {progress.failoverNotice && (
+            <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+              <span>{progress.failoverNotice}</span>
+            </div>
+          )}
 
           <motion.h2
             key={progress.message}

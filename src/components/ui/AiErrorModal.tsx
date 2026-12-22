@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertOctagon,
   ArrowLeft,
+  KeyRound,
   Lightbulb,
   RefreshCw,
   WifiOff,
@@ -29,6 +30,7 @@ interface AiErrorModalProps {
   error: AiErrorInfo | null;
   onRetry: () => void;
   onBack: () => void;
+  onOpenApiBank?: () => void;
 }
 
 function getContextMeta(context: AiErrorContext) {
@@ -60,13 +62,20 @@ function getContextMeta(context: AiErrorContext) {
   }
 }
 
+function isApiBankRelatedError(message: string): boolean {
+  return /429|401|403|404|kuota|rate limit|api key|brankas|cooldown|bank api/i.test(message);
+}
+
 function getSmartTip(message: string): string {
   const lower = message.toLowerCase();
-  if (lower.includes('429') || lower.includes('kuota') || lower.includes('rate limit')) {
-    return 'Tip: Tunggu 10–30 detik lalu klik Coba Lagi, atau turunkan level Effort AI / ganti model di Konfigurasi.';
+  if (lower.includes('brankas') || lower.includes('terkunci')) {
+    return 'Tip: Buka Bank API Key untuk memasukkan Master Passphrase dan membuka kunci brankas.';
+  }
+  if (lower.includes('429') || lower.includes('kuota') || lower.includes('rate limit') || lower.includes('cooldown')) {
+    return 'Tip: Tambahkan API Key cadangan di Bank API Key agar Auto-Failover otomatis beralih saat limit tercapai, atau tunggu cooldown selesai.';
   }
   if (lower.includes('401') || lower.includes('403') || lower.includes('api key')) {
-    return 'Tip: Kembali ke Konfigurasi untuk memeriksa kembali keabsahan Gemini API Key Anda.';
+    return 'Tip: Buka Bank API Key untuk memeriksa validitas kunci, menguji koneksi, atau mengaktifkan key cadangan.';
   }
   if (lower.includes('json') || lower.includes('format')) {
     return 'Tip: Respons AI sempat terpotong atau tidak lengkap. Klik Coba Lagi untuk meminta ulang secara bersih.';
@@ -77,7 +86,7 @@ function getSmartTip(message: string): string {
   return 'Tip: Anda dapat langsung menekan Coba Lagi atau kembali untuk menyesuaikan konfigurasi.';
 }
 
-export function AiErrorModal({ error, onRetry, onBack }: AiErrorModalProps) {
+export function AiErrorModal({ error, onRetry, onBack, onOpenApiBank }: AiErrorModalProps) {
   useEffect(() => {
     if (!error) return;
     const prevOverflow = document.body.style.overflow;
@@ -100,6 +109,7 @@ export function AiErrorModal({ error, onRetry, onBack }: AiErrorModalProps) {
   const isNetwork = error
     ? /network|fetch|jaringan|offline/i.test(error.message)
     : false;
+  const showApiBankShortcut = Boolean(error && onOpenApiBank && isApiBankRelatedError(error.message));
 
   const modalNode = (
     <AnimatePresence>
@@ -195,8 +205,8 @@ export function AiErrorModal({ error, onRetry, onBack }: AiErrorModalProps) {
                 <span>{getSmartTip(error.message)}</span>
               </div>
 
-              {/* Action Buttons: Kembali & Coba Lagi */}
-              <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              {/* Action Buttons: Bank API Key (contextual), Kembali & Coba Lagi */}
+              <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
                 <motion.button
                   whileHover={{ scale: 1.015 }}
                   whileTap={{ scale: 0.97 }}
@@ -208,6 +218,20 @@ export function AiErrorModal({ error, onRetry, onBack }: AiErrorModalProps) {
                   <ArrowLeft className="h-4 w-4" />
                   <span>{meta.backLabel}</span>
                 </motion.button>
+
+                {showApiBankShortcut && (
+                  <motion.button
+                    whileHover={{ scale: 1.015 }}
+                    whileTap={{ scale: 0.97 }}
+                    transition={SPRING_SNAPPY}
+                    type="button"
+                    onClick={onOpenApiBank}
+                    className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-2xl bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-800 transition-colors hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25"
+                  >
+                    <KeyRound className="h-4 w-4" />
+                    <span>Buka Bank API Key</span>
+                  </motion.button>
+                )}
 
                 <motion.button
                   whileHover={{ scale: 1.015 }}

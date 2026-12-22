@@ -319,9 +319,19 @@ export async function gradeQuizSubmission(params: {
   elapsedSeconds: number;
   timedOut: boolean;
   onProgress?: (progress: EvaluationProgress) => void;
+  apiKeyExecutor?: import('../types/apiKeyBank').ApiKeyExecutor;
   signal?: AbortSignal;
 }): Promise<QuizResult> {
-  const { quiz, config, answers, elapsedSeconds, timedOut, onProgress, signal } = params;
+  const {
+    quiz,
+    config,
+    answers,
+    elapsedSeconds,
+    timedOut,
+    onProgress,
+    apiKeyExecutor,
+    signal,
+  } = params;
 
   // Deterministic instant evaluation: Multiple Choice, True/False, Ordering, Matching
   if (
@@ -369,6 +379,7 @@ export async function gradeQuizSubmission(params: {
       answers,
       config,
       onProgress,
+      apiKeyExecutor,
       signal,
     });
   }
