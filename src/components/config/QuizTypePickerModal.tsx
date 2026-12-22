@@ -4,18 +4,28 @@ import {
   Binary,
   CheckCircle2,
   FilePenLine,
+  Gauge,
+  GitBranch,
   GitCompareArrows,
+  Layers,
   ListChecks,
+  Puzzle,
+  ScanSearch,
   TextCursorInput,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   EASE_PREMIUM,
   SPRING_BOUNCY,
   SPRING_SNAPPY,
 } from '../../constants/motion';
-import { QUIZ_TYPES, formatPerQuestionSeconds, getSmartPerQuestionSeconds } from '../../constants/presets';
+import {
+  QUIZ_TYPES,
+  formatPerQuestionSeconds,
+  getSmartPerQuestionSeconds,
+  type QuizTypeMeta,
+} from '../../constants/presets';
 import { useDeviceProfile } from '../../hooks/useDeviceProfile';
 import type { QuizType } from '../../types/quiz';
 import { SwipeableSheet } from '../ui/SwipeableSheet';
@@ -26,6 +36,8 @@ interface QuizTypePickerModalProps {
   onSelect: (type: QuizType) => void;
   onClose: () => void;
 }
+
+type PickerCategoryFilter = 'all' | QuizTypeMeta['evaluationKind'];
 
 export function getQuizTypeVisual(type: QuizType) {
   switch (type) {
@@ -51,6 +63,17 @@ export function getQuizTypeVisual(type: QuizType) {
         heroBg: 'bg-sky-50/60 dark:bg-sky-500/10',
         accentBar: 'from-sky-500 to-cyan-500',
       };
+    case 'odd_one_out':
+      return {
+        icon: ScanSearch,
+        iconBg: 'bg-rose-100/90 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300',
+        activeRow:
+          'bg-rose-50/90 ring-1 ring-rose-500/40 dark:bg-rose-500/15 dark:ring-rose-400/40',
+        pill: 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
+        checkColor: 'text-rose-600 dark:text-rose-400',
+        heroBg: 'bg-rose-50/60 dark:bg-rose-500/10',
+        accentBar: 'from-rose-500 to-pink-500',
+      };
     case 'ordering':
       return {
         icon: ArrowUpDown,
@@ -72,6 +95,50 @@ export function getQuizTypeVisual(type: QuizType) {
         checkColor: 'text-emerald-600 dark:text-emerald-400',
         heroBg: 'bg-emerald-50/60 dark:bg-emerald-500/10',
         accentBar: 'from-emerald-500 to-teal-500',
+      };
+    case 'categorization':
+      return {
+        icon: Layers,
+        iconBg: 'bg-teal-100/90 text-teal-700 dark:bg-teal-500/20 dark:text-teal-300',
+        activeRow:
+          'bg-teal-50/90 ring-1 ring-teal-500/40 dark:bg-teal-500/15 dark:ring-teal-400/40',
+        pill: 'bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300',
+        checkColor: 'text-teal-600 dark:text-teal-400',
+        heroBg: 'bg-teal-50/60 dark:bg-teal-500/10',
+        accentBar: 'from-teal-500 to-emerald-500',
+      };
+    case 'cloze':
+      return {
+        icon: Puzzle,
+        iconBg: 'bg-cyan-100/90 text-cyan-700 dark:bg-cyan-500/20 dark:text-cyan-300',
+        activeRow:
+          'bg-cyan-50/90 ring-1 ring-cyan-500/40 dark:bg-cyan-500/15 dark:ring-cyan-400/40',
+        pill: 'bg-cyan-50 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300',
+        checkColor: 'text-cyan-600 dark:text-cyan-400',
+        heroBg: 'bg-cyan-50/60 dark:bg-cyan-500/10',
+        accentBar: 'from-cyan-500 to-sky-500',
+      };
+    case 'assertion_reason':
+      return {
+        icon: GitBranch,
+        iconBg: 'bg-blue-100/90 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300',
+        activeRow:
+          'bg-blue-50/90 ring-1 ring-blue-500/40 dark:bg-blue-500/15 dark:ring-blue-400/40',
+        pill: 'bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300',
+        checkColor: 'text-blue-600 dark:text-blue-400',
+        heroBg: 'bg-blue-50/60 dark:bg-blue-500/10',
+        accentBar: 'from-blue-500 to-indigo-500',
+      };
+    case 'scale_estimation':
+      return {
+        icon: Gauge,
+        iconBg: 'bg-orange-100/90 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300',
+        activeRow:
+          'bg-orange-50/90 ring-1 ring-orange-500/40 dark:bg-orange-500/15 dark:ring-orange-400/40',
+        pill: 'bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300',
+        checkColor: 'text-orange-600 dark:text-orange-400',
+        heroBg: 'bg-orange-50/60 dark:bg-orange-500/10',
+        accentBar: 'from-orange-500 to-amber-500',
       };
     case 'short_answer':
       return {
@@ -167,6 +234,37 @@ export function QuizTypeMiniPreview({
         </div>
       );
 
+    case 'odd_one_out':
+      return (
+        <div aria-hidden="true" className="grid w-[84px] grid-cols-2 gap-1">
+          {[0, 1, 2, 3].map((idx) => {
+            const isOutlier = idx === 2;
+            return (
+              <motion.div
+                key={idx}
+                animate={
+                  animated && isOutlier
+                    ? { scale: [1, 1.09, 1], y: [0, -1.5, 0] }
+                    : undefined
+                }
+                transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+                className={`flex h-5 items-center justify-center rounded-md ${
+                  isOutlier
+                    ? 'bg-rose-500/20 ring-1 ring-rose-500/50 dark:bg-rose-500/25'
+                    : 'bg-white/90 dark:bg-zinc-900/80'
+                }`}
+              >
+                {isOutlier ? (
+                  <span className="h-2 w-2 rotate-45 rounded-[2px] bg-rose-500 dark:bg-rose-400" />
+                ) : (
+                  <span className="h-2 w-2 rounded-full bg-zinc-300 dark:bg-zinc-600" />
+                )}
+              </motion.div>
+            );
+          })}
+        </div>
+      );
+
     case 'ordering':
       return (
         <div aria-hidden="true" className="flex w-[84px] flex-col gap-1">
@@ -219,6 +317,100 @@ export function QuizTypeMiniPreview({
           />
           <path d="M29 23 C44 23, 44 9, 59 9" fill="none" className="stroke-zinc-300 dark:stroke-zinc-700" strokeWidth="1.2" strokeDasharray="2 2" />
         </svg>
+      );
+
+    case 'categorization':
+      return (
+        <div aria-hidden="true" className="flex w-[84px] flex-col gap-1">
+          <motion.div
+            animate={animated ? { y: [0, 3, 0] } : undefined}
+            transition={{ duration: 1.7, repeat: Infinity, ease: 'easeInOut' }}
+            className="mx-auto h-2.5 w-10 rounded-full bg-teal-500/75 dark:bg-teal-400/80"
+          />
+          <div className="grid grid-cols-2 gap-1">
+            <div className="flex flex-col gap-0.5 rounded-md bg-teal-500/15 p-1 dark:bg-teal-500/20">
+              <span className="h-1 w-full rounded-full bg-teal-500/70" />
+              <span className="h-1 w-3/4 rounded-full bg-teal-500/45" />
+            </div>
+            <div className="flex flex-col gap-0.5 rounded-md bg-white/90 p-1 dark:bg-zinc-900/80">
+              <span className="h-1 w-full rounded-full bg-zinc-300 dark:bg-zinc-600" />
+              <span className="h-1 w-2/3 rounded-full bg-zinc-200 dark:bg-zinc-700" />
+            </div>
+          </div>
+        </div>
+      );
+
+    case 'cloze':
+      return (
+        <div
+          aria-hidden="true"
+          className="flex w-[84px] flex-col gap-1.5 rounded-lg bg-white/90 p-1.5 dark:bg-zinc-900/85"
+        >
+          <div className="flex items-center gap-1">
+            <span className="h-1.5 w-5 rounded-full bg-zinc-300 dark:bg-zinc-600" />
+            <motion.span
+              animate={animated ? { scale: [0.95, 1.08, 0.95] } : undefined}
+              transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+              className="h-2.5 w-7 rounded bg-cyan-500/25 ring-1 ring-cyan-500/50"
+            />
+            <span className="h-1.5 flex-1 rounded-full bg-zinc-300 dark:bg-zinc-600" />
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="h-1.5 w-6 rounded-full bg-zinc-200 dark:bg-zinc-700" />
+            <span className="h-2.5 w-6 rounded border border-dashed border-cyan-500/60" />
+            <span className="h-1.5 w-4 rounded-full bg-zinc-200 dark:bg-zinc-700" />
+          </div>
+        </div>
+      );
+
+    case 'assertion_reason':
+      return (
+        <div aria-hidden="true" className="flex w-[84px] flex-col items-center gap-0.5">
+          <div className="flex w-full items-center gap-1 rounded-md bg-blue-500/15 px-1.5 py-1 dark:bg-blue-500/22">
+            <span className="font-mono text-[7.5px] font-bold text-blue-600 dark:text-blue-300">A</span>
+            <span className="h-1 flex-1 rounded-full bg-blue-500/60 dark:bg-blue-300/70" />
+          </div>
+          <motion.span
+            animate={animated ? { scale: [0.92, 1.15, 0.92] } : undefined}
+            transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+            className="h-2 w-0.5 rounded-full bg-blue-500"
+          />
+          <div className="flex w-full items-center gap-1 rounded-md bg-white/90 px-1.5 py-1 dark:bg-zinc-900/80">
+            <span className="font-mono text-[7.5px] font-bold text-indigo-600 dark:text-indigo-300">R</span>
+            <span className="h-1 flex-1 rounded-full bg-zinc-300 dark:bg-zinc-600" />
+          </div>
+        </div>
+      );
+
+    case 'scale_estimation':
+      return (
+        <div
+          aria-hidden="true"
+          className="flex w-[84px] flex-col justify-center gap-1.5 rounded-lg bg-white/90 px-2 py-2.5 dark:bg-zinc-900/85"
+        >
+          <div className="relative h-1.5 w-full rounded-full bg-zinc-200 dark:bg-zinc-700">
+            <motion.div
+              animate={animated ? { width: ['38%', '72%', '58%'] } : { width: '62%' }}
+              transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+              className="h-full rounded-full bg-orange-500"
+            />
+            <motion.span
+              animate={animated ? { left: ['38%', '72%', '58%'] } : { left: '62%' }}
+              transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+              className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-orange-500 dark:border-zinc-900"
+            />
+          </div>
+          <div className="flex justify-between px-0.5">
+            {[0, 1, 2, 3, 4].map((t) => (
+              <span
+                key={t}
+                className={`w-px rounded-full ${
+                  t % 2 === 0 ? 'h-1.5 bg-zinc-400' : 'h-1 bg-zinc-300 dark:bg-zinc-700'
+                }`}
+              />
+            ))}
+          </div>
+        </div>
       );
 
     case 'short_answer':
@@ -290,7 +482,31 @@ export function QuizTypePickerModal({
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const triggerRestoreRef = useRef<HTMLElement | null>(null);
   const [hoveredType, setHoveredType] = useState<QuizType | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState<PickerCategoryFilter>('all');
   const device = useDeviceProfile();
+
+  const filterOptions = useMemo(() => {
+    const instantCount = QUIZ_TYPES.filter((t) => t.evaluationKind === 'instant').length;
+    const partialCount = QUIZ_TYPES.filter((t) => t.evaluationKind === 'partial_instant').length;
+    const aiCount = QUIZ_TYPES.filter((t) => t.evaluationKind === 'ai_partial').length;
+    return [
+      { id: 'all' as const, label: 'Semua', count: QUIZ_TYPES.length },
+      { id: 'instant' as const, label: 'Instan', count: instantCount },
+      { id: 'partial_instant' as const, label: 'Parsial Instan', count: partialCount },
+      { id: 'ai_partial' as const, label: 'Evaluasi AI', count: aiCount },
+    ];
+  }, []);
+
+  const visibleTypes = useMemo(() => {
+    if (categoryFilter === 'all') return QUIZ_TYPES;
+    return QUIZ_TYPES.filter((item) => item.evaluationKind === categoryFilter);
+  }, [categoryFilter]);
+
+  useEffect(() => {
+    if (!open) {
+      setCategoryFilter('all');
+    }
+  }, [open]);
 
   // Body scroll lock, Escape close, Focus trap, and Focus restoration
   useEffect(() => {
@@ -365,39 +581,86 @@ export function QuizTypePickerModal({
       panelClassName="flex max-h-[86dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-zinc-200 bg-white sm:rounded-3xl dark:border-zinc-800 dark:bg-zinc-900"
     >
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4 sm:px-6 dark:border-zinc-800">
-        <div>
-          <h2
-            id="quiz-type-modal-title"
-            className="font-display text-base font-bold text-zinc-950 sm:text-lg dark:text-zinc-50"
+      <div className="border-b border-zinc-100 px-5 py-4 sm:px-6 dark:border-zinc-800">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2
+              id="quiz-type-modal-title"
+              className="font-display text-base font-bold text-zinc-950 sm:text-lg dark:text-zinc-50"
+            >
+              Pilih Tipe Pertanyaan
+            </h2>
+            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+              {QUIZ_TYPES.length} format asesmen interaktif dengan estimasi durasi otomatis
+            </p>
+          </div>
+          <motion.button
+            whileHover={{ scale: 1.06, rotate: 90 }}
+            whileTap={{ scale: 0.9 }}
+            transition={SPRING_SNAPPY}
+            type="button"
+            onClick={onClose}
+            aria-label="Tutup daftar tipe pertanyaan"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-surface)] text-zinc-500 transition-colors hover:bg-zinc-200/80 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
           >
-            Pilih Tipe Pertanyaan
-          </h2>
-          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-            6 format asesmen interaktif dengan estimasi durasi otomatis
-          </p>
+            <X className="h-4 w-4" />
+          </motion.button>
         </div>
-        <motion.button
-          whileHover={{ scale: 1.06, rotate: 90 }}
-          whileTap={{ scale: 0.9 }}
-          transition={SPRING_SNAPPY}
-          type="button"
-          onClick={onClose}
-          aria-label="Tutup daftar tipe pertanyaan"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-surface)] text-zinc-500 transition-colors hover:bg-zinc-200/80 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+
+        {/* Evaluation Category Filter Chips */}
+        <div
+          role="tablist"
+          aria-label="Filter kategori tipe pertanyaan"
+          className="mt-3 flex flex-wrap items-center gap-1.5"
         >
-          <X className="h-4 w-4" />
-        </motion.button>
+          {filterOptions.map((opt) => {
+            const active = categoryFilter === opt.id;
+            return (
+              <motion.button
+                key={opt.id}
+                whileTap={{ scale: 0.95 }}
+                transition={SPRING_SNAPPY}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setCategoryFilter(opt.id)}
+                className={`relative isolate z-0 inline-flex min-h-[32px] items-center gap-1.5 rounded-xl px-2.5 py-1 text-[11.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                  active
+                    ? 'text-white'
+                    : 'bg-[var(--bg-surface)] text-zinc-600 hover:bg-zinc-200/75 dark:text-zinc-300 dark:hover:bg-zinc-800'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="quiz-type-filter-pill"
+                    transition={SPRING_SNAPPY}
+                    className="absolute inset-0 -z-10 rounded-xl bg-zinc-950 dark:bg-indigo-500"
+                  />
+                )}
+                <span>{opt.label}</span>
+                <span
+                  className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] ${
+                    active
+                      ? 'bg-white/20 text-white'
+                      : 'bg-white/80 text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400'
+                  }`}
+                >
+                  {opt.count}
+                </span>
+              </motion.button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Strict 1-Column List of 6 Quiz Types */}
+      {/* Strict 1-Column List of Quiz Types */}
       <div className="flex-1 overflow-y-auto p-4 sm:p-5">
         <div
           role="radiogroup"
           aria-labelledby="quiz-type-modal-title"
           className="grid grid-cols-1 gap-2.5"
         >
-          {QUIZ_TYPES.map((item, idx) => {
+          {visibleTypes.map((item, idx) => {
             const selected = value === item.id;
             const visual = getQuizTypeVisual(item.id);
             const Icon = visual.icon;
@@ -414,7 +677,7 @@ export function QuizTypePickerModal({
                 aria-describedby={`quiz-type-${item.id}-desc`}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ ...SPRING_SNAPPY, delay: idx * 0.028 }}
+                transition={{ ...SPRING_SNAPPY, delay: Math.min(idx, 6) * 0.022 }}
                 whileHover={{ scale: 1.008 }}
                 whileTap={{ scale: 0.99 }}
                 onMouseEnter={() => setHoveredType(item.id)}

@@ -69,6 +69,15 @@ function matchesSearchQuery(q: QuizQuestion, query: string): boolean {
   ) {
     return true;
   }
+  if (q.categories?.some((c) => c.toLowerCase().includes(needle))) return true;
+  if (q.categorizationItems?.some((item) => item.text.toLowerCase().includes(needle))) return true;
+  if (q.clozeTemplate?.toLowerCase().includes(needle)) return true;
+  if (q.clozeBank?.some((w) => w.toLowerCase().includes(needle))) return true;
+  if (q.oddOneOutItems?.some((item) => item.toLowerCase().includes(needle))) return true;
+  if (q.oddOneOutSharedTrait?.toLowerCase().includes(needle)) return true;
+  if (q.assertionText?.toLowerCase().includes(needle)) return true;
+  if (q.reasonText?.toLowerCase().includes(needle)) return true;
+  if (q.scaleUnit?.toLowerCase().includes(needle)) return true;
   return false;
 }
 

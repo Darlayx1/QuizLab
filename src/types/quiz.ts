@@ -10,8 +10,13 @@ export type AppStep =
 export type QuizType =
   | 'multiple_choice'
   | 'true_false'
+  | 'odd_one_out'
   | 'ordering'
   | 'matching'
+  | 'categorization'
+  | 'cloze'
+  | 'assertion_reason'
+  | 'scale_estimation'
   | 'short_answer'
   | 'essay';
 
@@ -99,6 +104,14 @@ export interface MatchingPair {
   right: string;
 }
 
+export interface CategorizationItem {
+  text: string;
+  /** 0-based index into question.categories */
+  categoryIndex: number;
+}
+
+export type ScaleUnitPosition = 'prefix' | 'suffix';
+
 export interface QuizQuestion {
   id: number;
   question: string;
@@ -116,6 +129,52 @@ export interface QuizQuestion {
   matchingPairs?: MatchingPair[];
   /** Shuffled indices into matchingPairs for right-column presentation */
   matchingRightOrder?: number[];
+  /** 2-3 mutually exclusive category labels when quizType === 'categorization' */
+  categories?: string[];
+  /** 5-8 items mapped to their exact categoryIndex when quizType === 'categorization' */
+  categorizationItems?: CategorizationItem[];
+  /** Shuffled indices into categorizationItems for presentation */
+  categorizationDisplayOrder?: number[];
+  /** Passage/statement/code snippet containing {{1}}, {{2}}, ... placeholders when quizType === 'cloze' */
+  clozeTemplate?: string;
+  /** Exact correct text for each blank (index 0 corresponds to {{1}}) when quizType === 'cloze' */
+  clozeBlanks?: string[];
+  /** Combined deduplicated word bank (correct blanks + distractors) when quizType === 'cloze' */
+  clozeBank?: string[];
+  /** Shuffled indices into clozeBank for presentation */
+  clozeBankOrder?: number[];
+  /** 4-5 concise items where all except one share a hidden trait when quizType === 'odd_one_out' */
+  oddOneOutItems?: string[];
+  /** Index of the single outlier item when quizType === 'odd_one_out' */
+  oddOneOutIndex?: number;
+  /** Concise description of the hidden unifying trait revealed after checking/review */
+  oddOneOutSharedTrait?: string;
+  /** Main assertion statement (A) when quizType === 'assertion_reason' */
+  assertionText?: string;
+  /** Supporting reason statement (R) when quizType === 'assertion_reason' */
+  reasonText?: string;
+  /** Truth value of assertionText when quizType === 'assertion_reason' */
+  assertionTrue?: boolean;
+  /** Truth value of reasonText when quizType === 'assertion_reason' */
+  reasonTrue?: boolean;
+  /** True only when both assertion and reason are true AND reason directly explains assertion */
+  causalLink?: boolean;
+  /** Lower bound of numeric scale when quizType === 'scale_estimation' */
+  scaleMin?: number;
+  /** Upper bound of numeric scale when quizType === 'scale_estimation' */
+  scaleMax?: number;
+  /** Clean step increment when quizType === 'scale_estimation' */
+  scaleStep?: number;
+  /** Unit string (e.g., "%", "°C", "tahun", "km", "$") when quizType === 'scale_estimation' */
+  scaleUnit?: string;
+  /** Where to place scaleUnit relative to numeric readout */
+  scaleUnitPosition?: ScaleUnitPosition;
+  /** Exact target value on the scale when quizType === 'scale_estimation' */
+  scaleCorrectValue?: number;
+  /** Distance from scaleCorrectValue that still earns 100% (bullseye zone) */
+  scaleExactTolerance?: number;
+  /** Maximum distance from scaleCorrectValue that earns partial credit (> 0%) */
+  scaleMaxTolerance?: number;
   /** Model reference answer when quizType === 'short_answer' | 'essay' */
   referenceAnswer?: string;
   /** Key criteria points used by AI evaluator when quizType === 'short_answer' | 'essay' */
@@ -137,12 +196,23 @@ export interface GeneratedQuiz {
 
 export type MatchingAnswerMap = Record<number, number>;
 
+export type CategorizationAnswerMap = Record<number, number>;
+
+export type ClozeAnswerMap = Record<number, number>;
+
+export interface AssertionReasonAnswer {
+  assertionTrue: boolean | null;
+  reasonTrue: boolean | null;
+  causalLink: boolean | null;
+}
+
 export type UserAnswerValue =
   | number
   | boolean
   | string
   | number[]
   | MatchingAnswerMap
+  | AssertionReasonAnswer
   | null;
 
 export interface UserAnswerMap {

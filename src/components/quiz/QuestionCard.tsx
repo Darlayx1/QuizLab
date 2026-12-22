@@ -19,9 +19,14 @@ import {
   SPRING_BOUNCY,
   SPRING_SNAPPY,
 } from '../../constants/motion';
-import { OPTION_LETTERS } from '../../constants/presets';
+import { OPTION_LETTERS, isDeterministicQuizType } from '../../constants/presets';
 import { getQuizUiText } from '../../constants/quizLabels';
-import { isMatchingAnswerMap } from '../../services/gradingService';
+import {
+  isAssertionReasonAnswer,
+  isCategorizationAnswerMap,
+  isClozeAnswerMap,
+  isMatchingAnswerMap,
+} from '../../services/gradingService';
 import type {
   NavigationMode,
   QuestionEvaluation,
@@ -35,9 +40,14 @@ import { AnimatedCheckSvg } from '../ui/AnimatedIcons';
 import { RollingNumber } from '../ui/AnimatedNumber';
 import { CelebrationCanvas } from '../ui/CelebrationCanvas';
 import { MarkdownContent } from '../ui/MarkdownContent';
+import { AssertionReasonQuestionInput } from './AssertionReasonQuestionInput';
+import { CategorizationQuestionInput } from './CategorizationQuestionInput';
+import { ClozeQuestionInput } from './ClozeQuestionInput';
 import { MatchingQuestionInput } from './MatchingQuestionInput';
+import { OddOneOutQuestionInput } from './OddOneOutQuestionInput';
 import { OrderingQuestionInput } from './OrderingQuestionInput';
 import { isQuestionAnswered } from './QuestionNavGrid';
+import { ScaleEstimationQuestionInput } from './ScaleEstimationQuestionInput';
 
 interface QuestionCardProps {
   question: QuizQuestion;
@@ -86,7 +96,7 @@ export function QuestionCard({
   const stringVal = typeof answer === 'string' ? answer : '';
   const wordCount = stringVal.trim() ? stringVal.trim().split(/\s+/).length : 0;
   const isLearningMode = studyMode === 'learning';
-  const isOpenEnded = quizType === 'short_answer' || quizType === 'essay';
+  const isOpenEnded = !isDeterministicQuizType(quizType);
   const hasAnswer = isQuestionAnswered(answer);
   const inputsLocked = isLearningMode && isChecked;
 
@@ -394,6 +404,108 @@ export function QuestionCard({
           />
         )}
 
+        {quizType === 'categorization' && question.categories && question.categorizationItems && (
+          <CategorizationQuestionInput
+            categories={question.categories}
+            items={question.categorizationItems}
+            displayOrder={
+              question.categorizationDisplayOrder ??
+              question.categorizationItems.map((_, idx) => idx)
+            }
+            value={isCategorizationAnswerMap(answer) ? answer : null}
+            language={language}
+            disabled={inputsLocked}
+            showReview={inputsLocked}
+            onChange={(nextMap) => onAnswerChange(nextMap)}
+          />
+        )}
+
+        {quizType === 'cloze' &&
+          question.clozeTemplate &&
+          question.clozeBlanks &&
+          question.clozeBank && (
+            <ClozeQuestionInput
+              template={question.clozeTemplate}
+              blanks={question.clozeBlanks}
+              bank={question.clozeBank}
+              bankOrder={
+                question.clozeBankOrder ?? question.clozeBank.map((_, idx) => idx)
+              }
+              value={isClozeAnswerMap(answer) ? answer : null}
+              language={language}
+              disabled={inputsLocked}
+              showReview={inputsLocked}
+              onChange={(nextMap) => onAnswerChange(nextMap)}
+            />
+          )}
+
+        {quizType === 'odd_one_out' && question.oddOneOutItems && (
+          <OddOneOutQuestionInput
+            items={question.oddOneOutItems}
+            value={typeof answer === 'number' ? answer : null}
+            language={language}
+            disabled={inputsLocked}
+            onChange={(nextIdx) => onAnswerChange(nextIdx)}
+            reveal={
+              inputsLocked
+                ? {
+                    correctIndex: question.oddOneOutIndex ?? 0,
+                    sharedTrait: question.oddOneOutSharedTrait ?? '',
+                  }
+                : undefined
+            }
+          />
+        )}
+
+        {quizType === 'assertion_reason' &&
+          question.assertionText &&
+          question.reasonText && (
+            <AssertionReasonQuestionInput
+              assertionText={question.assertionText}
+              reasonText={question.reasonText}
+              value={isAssertionReasonAnswer(answer) ? answer : null}
+              language={language}
+              disabled={inputsLocked}
+              onChange={(next) => onAnswerChange(next)}
+              reveal={
+                inputsLocked
+                  ? {
+                      assertionTrue: Boolean(question.assertionTrue),
+                      reasonTrue: Boolean(question.reasonTrue),
+                      causalLink: Boolean(question.causalLink),
+                    }
+                  : undefined
+              }
+            />
+          )}
+
+        {quizType === 'scale_estimation' &&
+          typeof question.scaleMin === 'number' &&
+          typeof question.scaleMax === 'number' && (
+            <ScaleEstimationQuestionInput
+              min={question.scaleMin}
+              max={question.scaleMax}
+              step={question.scaleStep ?? 1}
+              unit={question.scaleUnit ?? ''}
+              unitPosition={question.scaleUnitPosition ?? 'suffix'}
+              value={typeof answer === 'number' ? answer : null}
+              language={language}
+              disabled={inputsLocked}
+              onChange={(nextVal) => onAnswerChange(nextVal)}
+              reveal={
+                inputsLocked && instantEvaluation
+                  ? {
+                      target: question.scaleCorrectValue ?? question.scaleMin,
+                      exactTolerance: question.scaleExactTolerance ?? 0,
+                      maxTolerance:
+                        question.scaleMaxTolerance ?? (question.scaleStep ?? 1),
+                      status: instantEvaluation.status,
+                    }
+                  : undefined
+              }
+            />
+          )}
+
         {quizType === 'short_answer' && (
           <div>
             <label
@@ -573,6 +685,35 @@ export function QuestionCard({
                   </div>
                 </div>
               )}
+
+              {quizType === 'categorization' &&
+                question.categories &&
+                question.categorizationItems && (
+                  <div className="rounded-2xl bg-emerald-50/75 p-3.5 dark:bg-emerald-500/10">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                      {ui.categorizationCorrectKeyTitle}
+                    </span>
+                    <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {question.categories.map((cat, catIdx) => (
+                        <div
+                          key={catIdx}
+                          className="rounded-xl bg-white/80 p-2.5 text-xs dark:bg-zinc-900/60"
+                        >
+                          <span className="block font-display font-bold text-emerald-800 dark:text-emerald-300">
+                            {cat}
+                          </span>
+                          <ul className="mt-1 list-disc space-y-0.5 pl-4 text-emerald-950 dark:text-emerald-100">
+                            {question.categorizationItems
+                              ?.filter((it) => it.categoryIndex === catIdx)
+                              .map((it, i) => (
+                                <li key={i}>{it.text}</li>
+                              ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
               <div className="surface-control rounded-2xl p-4 text-zinc-700 dark:text-zinc-300">
                 <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-zinc-800 dark:text-zinc-200">

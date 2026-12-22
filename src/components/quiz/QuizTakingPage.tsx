@@ -11,7 +11,11 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PAGE_VARIANTS, SPRING_SMOOTH, SPRING_SNAPPY } from '../../constants/motion';
-import { formatPerQuestionSeconds, getQuizTypeMeta } from '../../constants/presets';
+import {
+  formatPerQuestionSeconds,
+  getQuizTypeMeta,
+  isDeterministicQuizType,
+} from '../../constants/presets';
 import { useDeviceProfile } from '../../hooks/useDeviceProfile';
 import { usePerQuestionTimer, useQuizTimer } from '../../hooks/useQuizTimer';
 import { evaluateSingleObjectiveQuestion } from '../../services/gradingService';
@@ -224,6 +228,26 @@ export function QuizTakingPage({
         }
       }
 
+      if (!isLockedInLearning && quiz.quizType === 'odd_one_out' && currentQuestion.oddOneOutItems) {
+        const keyLower = e.key.toLowerCase();
+        const keyMap: Record<string, number> = {
+          '1': 0,
+          a: 0,
+          '2': 1,
+          b: 1,
+          '3': 2,
+          c: 2,
+          '4': 3,
+          d: 3,
+          '5': 4,
+          e: 4,
+        };
+        if (keyLower in keyMap && keyMap[keyLower] < currentQuestion.oddOneOutItems.length) {
+          onAnswerChange(currentQuestion.id, keyMap[keyLower]);
+          return;
+        }
+      }
+
       if (!isLockedInLearning && quiz.quizType === 'true_false') {
         const keyLower = e.key.toLowerCase();
         if (keyLower === 't' || keyLower === 'b') {
@@ -237,6 +261,8 @@ export function QuizTakingPage({
       }
 
       if (!isSequential) {
+        const isSliderTarget = target?.getAttribute('role') === 'slider';
+        if (isSliderTarget) return;
         if (e.key === 'ArrowRight' && !isLast) {
           navigateToIndex(Math.min(quiz.questions.length - 1, safeIndex + 1));
         } else if (e.key === 'ArrowLeft' && !isFirst) {
@@ -290,13 +316,7 @@ export function QuizTakingPage({
   };
 
   const handleCheckCurrentAnswer = () => {
-    const isDeterministic =
-      quiz.quizType === 'multiple_choice' ||
-      quiz.quizType === 'true_false' ||
-      quiz.quizType === 'ordering' ||
-      quiz.quizType === 'matching';
-
-    if (isDeterministic) {
+    if (isDeterministicQuizType(quiz.quizType)) {
       const ev = evaluateSingleObjectiveQuestion(
         currentQuestion,
         quiz.quizType,
@@ -507,11 +527,15 @@ export function QuizTakingPage({
                   </motion.button>
 
                   <span className="hidden text-xs text-zinc-400 xl:inline dark:text-zinc-500">
-                    {quiz.quizType === 'multiple_choice'
+                    {quiz.quizType === 'multiple_choice' || quiz.quizType === 'odd_one_out'
                       ? 'Pintasan: tombol A–E atau 1–5 · Panah ←/→'
                       : quiz.quizType === 'true_false'
                         ? 'Pintasan: tombol T (Benar) / F (Salah) · Panah ←/→'
-                        : 'Pintasan: Panah ←/→ untuk pindah soal'}
+                        : quiz.quizType === 'categorization'
+                          ? 'Pintasan: tombol 1–3 untuk kelompokkan · Panah ←/→'
+                          : quiz.quizType === 'cloze'
+                            ? 'Pintasan: Backspace kosongkan rumpang · Panah ←/→'
+                            : 'Pintasan: Panah ←/→ untuk pindah soal'}
                   </span>
 
                   {isLast ? (
@@ -706,7 +730,7 @@ export function QuizTakingPage({
             : `Seluruh ${quiz.questions.length} pertanyaan telah dijawab. Lanjutkan untuk melihat nilai dan pembahasan lengkap?`
         }
         confirmLabel={
-          quiz.quizType === 'short_answer' || quiz.quizType === 'essay'
+          !isDeterministicQuizType(quiz.quizType)
             ? 'Evaluasi dengan AI'
             : 'Lihat Hasil Kuis'
         }

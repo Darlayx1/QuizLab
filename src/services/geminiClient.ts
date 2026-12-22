@@ -8,6 +8,7 @@ import type {
 } from '../types/apiKeyBank';
 import type {
   AIModelId,
+  CategorizationItem,
   EvaluationProgress,
   GeneratedQuiz,
   GenerationProgress,
@@ -16,9 +17,16 @@ import type {
   QuizConfig,
   QuizQuestion,
   QuizResult,
+  ScaleUnitPosition,
   UploadedMaterial,
   UserAnswerMap,
 } from '../types/quiz';
+import {
+  computeNiceScaleStep,
+  getStepPrecision,
+  roundToPrecision,
+  snapToScaleStep,
+} from '../utils/scaleFormat';
 import { maskApiKey } from './apiKeyCrypto';
 import {
   GeminiApiError,
@@ -247,6 +255,40 @@ export function prepareQuizSession(
       nextQ = {
         ...nextQ,
         matchingRightOrder: createShuffledIndices(q.matchingPairs.length),
+      };
+    }
+
+    if (
+      quiz.quizType === 'categorization' &&
+      q.categorizationItems &&
+      q.categorizationItems.length > 1
+    ) {
+      nextQ = {
+        ...nextQ,
+        categorizationDisplayOrder: createShuffledIndices(q.categorizationItems.length),
+      };
+    }
+
+    if (quiz.quizType === 'cloze' && q.clozeBank && q.clozeBank.length > 1) {
+      nextQ = {
+        ...nextQ,
+        clozeBankOrder: createShuffledIndices(q.clozeBank.length),
+      };
+    }
+
+    if (
+      quiz.quizType === 'odd_one_out' &&
+      shuffleOptions &&
+      q.oddOneOutItems &&
+      q.oddOneOutItems.length > 1
+    ) {
+      const perm = shuffleArray(q.oddOneOutItems.map((_, idx) => idx));
+      const newItems = perm.map((oldIdx) => q.oddOneOutItems![oldIdx]);
+      const newOddIndex = perm.indexOf(q.oddOneOutIndex ?? 0);
+      nextQ = {
+        ...nextQ,
+        oddOneOutItems: newItems,
+        oddOneOutIndex: newOddIndex >= 0 ? newOddIndex : 0,
       };
     }
 
@@ -579,13 +621,24 @@ async function callGeminiStreamGenerateContent(params: {
   return combined;
 }
 
-function normalizeQuizQuestions(rawQuestions: QuizQuestion[], config: QuizConfig): QuizQuestion[] {
+type RawQuizQuestion = QuizQuestion & {
+  clozeDistractors?: unknown;
+};
+
+export function normalizeQuizQuestions(
+  rawQuestions: RawQuizQuestion[],
+  config: QuizConfig
+): QuizQuestion[] {
+  const isEn = config.language === 'en';
+
   return rawQuestions.map((q, idx) => {
     const base: QuizQuestion = {
       id: idx + 1,
       question: String(q.question ?? '').trim(),
       hint: typeof q.hint === 'string' && q.hint.trim().length > 0 ? q.hint.trim() : undefined,
-      explanation: String(q.explanation ?? '').trim() || 'Pembahasan tidak tersedia.',
+      explanation:
+        String(q.explanation ?? '').trim() ||
+        (isEn ? 'Explanation is not available.' : 'Pembahasan tidak tersedia.'),
     };
 
     if (config.quizType === 'multiple_choice') {
@@ -640,6 +693,231 @@ function normalizeQuizQuestions(rawQuestions: QuizQuestion[], config: QuizConfig
         ...base,
         matchingPairs,
         matchingRightOrder: createShuffledIndices(matchingPairs.length),
+      };
+    }
+
+    if (config.quizType === 'categorization') {
+      const rawCats = Array.isArray(q.categories)
+        ? q.categories.map((c) => String(c ?? '').trim()).filter(Boolean)
+        : [];
+      const categories =
+        rawCats.length >= 2
+          ? rawCats.slice(0, 3)
+          : isEn
+            ? ['Category A', 'Category B']
+            : ['Kategori A', 'Kategori B'];
+
+      const maxCatIdx = categories.length - 1;
+      const rawItems: CategorizationItem[] = Array.isArray(q.categorizationItems)
+        ? q.categorizationItems
+            .map((item) => ({
+              text: String(item?.text ?? '').trim(),
+              categoryIndex: Math.min(
+                maxCatIdx,
+                Math.max(0, Math.round(Number(item?.categoryIndex) || 0))
+              ),
+            }))
+            .filter((item) => item.text.length > 0)
+        : [];
+
+      const categorizationItems =
+        rawItems.length >= 2
+          ? rawItems.slice(0, 8)
+          : [
+              { text: isEn ? 'Item 1' : 'Item 1', categoryIndex: 0 },
+              { text: isEn ? 'Item 2' : 'Item 2', categoryIndex: 1 },
+            ];
+
+      return {
+        ...base,
+        categories,
+        categorizationItems,
+        categorizationDisplayOrder: createShuffledIndices(categorizationItems.length),
+      };
+    }
+
+    if (config.quizType === 'cloze') {
+      const rawBlanks = Array.isArray(q.clozeBlanks)
+        ? q.clozeBlanks.map((b) => String(b ?? '').trim()).filter(Boolean)
+        : [];
+      let clozeBlanks =
+        rawBlanks.length >= 1
+          ? rawBlanks.slice(0, 4)
+          : isEn
+            ? ['term A', 'term B']
+            : ['istilah A', 'istilah B'];
+
+      let clozeTemplate = String(q.clozeTemplate ?? '').trim();
+      if (!clozeTemplate) {
+        clozeTemplate = clozeBlanks.map((_, i) => `{{${i + 1}}}`).join(' — ');
+      } else {
+        // Normalize sequential placeholders if AI used ___ or non-1-based {{n}}
+        const hasExactSequential = clozeBlanks.every((_, i) =>
+          clozeTemplate.includes(`{{${i + 1}}}`)
+        );
+        if (!hasExactSequential) {
+          let counter = 0;
+          const normalized = clozeTemplate.replace(
+            /\{\{\s*\d+\s*\}\}|\[_{2,}\]|_{3,}/g,
+            () => {
+              counter += 1;
+              return `{{${counter}}}`;
+            }
+          );
+          if (counter > 0) {
+            clozeTemplate = normalized;
+            if (counter < clozeBlanks.length) {
+              clozeBlanks = clozeBlanks.slice(0, counter);
+            } else if (counter > clozeBlanks.length) {
+              // Strip extra unmatched placeholders gracefully
+              for (let extra = clozeBlanks.length + 1; extra <= counter; extra++) {
+                clozeTemplate = clozeTemplate.replace(`{{${extra}}}`, '...');
+              }
+            }
+          } else {
+            clozeTemplate = `${clozeTemplate} ${clozeBlanks
+              .map((_, i) => `{{${i + 1}}}`)
+              .join(', ')}`;
+          }
+        }
+      }
+
+      const rawDistractors = Array.isArray(q.clozeDistractors)
+        ? q.clozeDistractors.map((d) => String(d ?? '').trim()).filter(Boolean)
+        : [];
+
+      // Keep every blank token (preserving multiplicity if a term appears in two blanks)
+      // and append unique distractors that do not collide case-insensitively.
+      const seenLower = new Set(clozeBlanks.map((b) => b.toLowerCase()));
+      const uniqueDistractors: string[] = [];
+      for (const dist of rawDistractors) {
+        const key = dist.toLowerCase();
+        if (!seenLower.has(key)) {
+          seenLower.add(key);
+          uniqueDistractors.push(dist);
+        }
+      }
+
+      const clozeBank = [...clozeBlanks, ...uniqueDistractors.slice(0, 4)];
+      return {
+        ...base,
+        clozeTemplate,
+        clozeBlanks,
+        clozeBank,
+        clozeBankOrder: createShuffledIndices(clozeBank.length),
+      };
+    }
+
+    if (config.quizType === 'odd_one_out') {
+      const rawItems = Array.isArray(q.oddOneOutItems)
+        ? q.oddOneOutItems.map((item) => String(item ?? '').trim()).filter(Boolean)
+        : [];
+      while (rawItems.length < 4) {
+        rawItems.push(isEn ? `Item ${rawItems.length + 1}` : `Item ${rawItems.length + 1}`);
+      }
+      const oddOneOutItems = rawItems.slice(0, 5);
+      const rawIdx =
+        typeof q.oddOneOutIndex === 'number' ? Math.round(q.oddOneOutIndex) : 0;
+      const oddOneOutIndex = Math.min(oddOneOutItems.length - 1, Math.max(0, rawIdx));
+      const oddOneOutSharedTrait =
+        String(q.oddOneOutSharedTrait ?? '').trim() ||
+        (isEn
+          ? 'All other items share a common conceptual rule.'
+          : 'Item lainnya memiliki kesamaan pola konsep yang sama.');
+
+      return {
+        ...base,
+        oddOneOutItems,
+        oddOneOutIndex,
+        oddOneOutSharedTrait,
+      };
+    }
+
+    if (config.quizType === 'assertion_reason') {
+      const assertionTrue = Boolean(q.assertionTrue);
+      const reasonTrue = Boolean(q.reasonTrue);
+      // Hard logical invariant: causal link can ONLY be true when both statements are true
+      const causalLink = assertionTrue && reasonTrue ? Boolean(q.causalLink) : false;
+
+      return {
+        ...base,
+        assertionText: String(q.assertionText ?? '').trim() || base.question,
+        reasonText:
+          String(q.reasonText ?? '').trim() ||
+          (isEn ? 'Supporting statement unavailable.' : 'Alasan pendukung tidak tersedia.'),
+        assertionTrue,
+        reasonTrue,
+        causalLink,
+      };
+    }
+
+    if (config.quizType === 'scale_estimation') {
+      let scaleMin = Number(q.scaleMin);
+      let scaleMax = Number(q.scaleMax);
+      if (!Number.isFinite(scaleMin) || !Number.isFinite(scaleMax)) {
+        scaleMin = 0;
+        scaleMax = 100;
+      }
+      if (scaleMin > scaleMax) {
+        [scaleMin, scaleMax] = [scaleMax, scaleMin];
+      }
+      if (scaleMax - scaleMin <= 0) {
+        scaleMax = scaleMin + 100;
+      }
+
+      const span = scaleMax - scaleMin;
+      let scaleStep = Number(q.scaleStep);
+      const stepCount = Number.isFinite(scaleStep) && scaleStep > 0 ? span / scaleStep : 0;
+      if (!Number.isFinite(scaleStep) || scaleStep <= 0 || stepCount < 4 || stepCount > 400) {
+        scaleStep = computeNiceScaleStep(span);
+      }
+      const precision = Math.max(getStepPrecision(scaleStep), getStepPrecision(scaleMin));
+      scaleStep = roundToPrecision(scaleStep, precision) || 1;
+
+      const rawCorrect = Number(q.scaleCorrectValue);
+      const scaleCorrectValue = snapToScaleStep(
+        Number.isFinite(rawCorrect) ? rawCorrect : scaleMin + span / 2,
+        scaleMin,
+        scaleMax,
+        scaleStep
+      );
+
+      let scaleExactTolerance = Number(q.scaleExactTolerance);
+      if (!Number.isFinite(scaleExactTolerance) || scaleExactTolerance < 0) {
+        scaleExactTolerance = 0;
+      }
+      scaleExactTolerance = roundToPrecision(
+        Math.min(scaleExactTolerance, span * 0.25),
+        precision
+      );
+
+      let scaleMaxTolerance = Number(q.scaleMaxTolerance);
+      const minSensibleMax = Math.max(
+        scaleExactTolerance + scaleStep,
+        roundToPrecision(span * 0.08, precision)
+      );
+      if (!Number.isFinite(scaleMaxTolerance) || scaleMaxTolerance <= scaleExactTolerance) {
+        scaleMaxTolerance = Math.max(minSensibleMax, roundToPrecision(span * 0.18, precision));
+      }
+      scaleMaxTolerance = roundToPrecision(
+        Math.min(span * 0.55, Math.max(scaleExactTolerance + scaleStep, scaleMaxTolerance)),
+        precision
+      );
+
+      const scaleUnit = String(q.scaleUnit ?? '').trim();
+      const scaleUnitPosition: ScaleUnitPosition =
+        q.scaleUnitPosition === 'prefix' ? 'prefix' : 'suffix';
+
+      return {
+        ...base,
+        scaleMin: roundToPrecision(scaleMin, precision),
+        scaleMax: roundToPrecision(scaleMax, precision),
+        scaleStep,
+        scaleUnit,
+        scaleUnitPosition,
+        scaleCorrectValue,
+        scaleExactTolerance,
+        scaleMaxTolerance,
       };
     }
 

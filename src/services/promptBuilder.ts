@@ -63,6 +63,64 @@ function getQuizTypeInstruction(quizType: QuizType): string {
         '• `explanation` MUST concisely verify each correct pair and clarify easily confused pairs.',
       ].join('\n');
 
+    case 'categorization':
+      return [
+        'QUESTION FORMAT: CATEGORIZATION / SORTING BUCKETS (PENGELOMPOKAN).',
+        '• Every question MUST define 2 to 3 mutually exclusive, conceptually clear categories in `categories` (e.g., "Asam" vs "Basa" vs "Netral", "Frontend" vs "Backend" vs "Database").',
+        '• `categorizationItems` MUST contain 5 to 8 concise, distinct items, each an object `{ "text": "...", "categoryIndex": <integer 0..categories.length-1> }`.',
+        '• EVERY category MUST have at least 1 item assigned to it so no bucket is trivially empty, and every item MUST belong indisputably to ONE single category (zero boundary ambiguity).',
+        '• Do NOT embed the category name verbatim inside item texts or prefix items with numbers/letters — the app shuffles items automatically.',
+        '• `question` MUST give a crisp instruction naming the classification lens (e.g., "Kelompokkan senyawa berikut berdasarkan sifat keasamannya:").',
+        '• `explanation` MUST summarize the distinguishing criteria of each category and clarify the trickiest items.',
+      ].join('\n');
+
+    case 'cloze':
+      return [
+        'QUESTION FORMAT: TAP-TO-FILL CLOZE / FILL IN THE BLANKS (LENGKAPI RUMPANG).',
+        '• `question` MUST be a concise 1-sentence framing prompt (e.g., "Lengkapi konsep mekanisme respirasi sel berikut dengan istilah yang paling tepat:").',
+        '• `clozeTemplate` MUST be a cohesive 1–3 sentence passage, definition, formula statement, or short code snippet containing EXACTLY 2 to 4 sequential placeholders written literally as `{{1}}`, `{{2}}`, ... (strictly starting at `{{1}}` with no skipped or repeated numbers).',
+        '• `clozeBlanks` MUST be an array of length equal to the number of placeholders in `clozeTemplate`, where index `0` is the exact correct term for `{{1}}`, index `1` for `{{2}}`, etc.',
+        '• `clozeDistractors` MUST be an array of 2 to 3 plausible, domain-relevant distractor terms of matching grammatical/syntactic form that do NOT duplicate any string in `clozeBlanks`.',
+        '• Ensure every blank has ONE objectively best answer in context; avoid ambiguous synonyms between `clozeBlanks` and `clozeDistractors`.',
+        '• `explanation` MUST explain why each filled term completes the logic/syntax accurately and why the key distractors do not fit.',
+      ].join('\n');
+
+    case 'odd_one_out':
+      return [
+        'QUESTION FORMAT: ODD ONE OUT / PATTERN DISCOVERY (CARI SANG PENYUSUP).',
+        '• Every question MUST present 4 or 5 concise, parallel items in `oddOneOutItems` where ALL items EXCEPT ONE share a clear, objective, non-trivial unifying rule or property.',
+        '• `oddOneOutIndex` MUST be an integer `0..oddOneOutItems.length-1` indicating the single indisputable outlier.',
+        '• `oddOneOutSharedTrait` MUST state concisely (1 crisp phrase/sentence) the hidden unifying trait shared by all non-outlier items (this is revealed ONLY after checking/review).',
+        '• CRITICAL: Do NOT reveal the hidden shared trait or category name inside `question`! Keep `question` inductive (e.g., "Manakah di antara konsep berikut yang tidak termasuk dalam kelompok yang sama?").',
+        '• Balance `oddOneOutIndex` across positions and do NOT prefix items with "A.", "1.", etc.',
+        '• `explanation` MUST clearly reveal the shared trait binding the majority AND precisely explain why the outlier violates it.',
+      ].join('\n');
+
+    case 'assertion_reason':
+      return [
+        'QUESTION FORMAT: STRUCTURED ASSERTION–REASON (SEBAB–AKIBAT).',
+        '• `question` MUST provide a brief framing cue (e.g., "Evaluasi kebenaran pernyataan, alasan, serta hubungan sebab–akibat berikut:").',
+        '• `assertionText` MUST be a crisp, decisive declarative claim (Pernyataan / Assertion A).',
+        '• `reasonText` MUST be a crisp, decisive declarative claim (Alasan / Reason R).',
+        '• `assertionTrue` (boolean) and `reasonTrue` (boolean) MUST accurately evaluate each statement independently.',
+        '• `causalLink` (boolean) MUST be `true` ONLY when BOTH `assertionTrue === true` AND `reasonTrue === true` AND `reasonText` directly explains WHY `assertionText` holds. Whenever either statement is `false`, `causalLink` MUST be `false`.',
+        '• Across the quiz, vary all 5 logical patterns naturally: (T,T,Causal), (T,T,Non-Causal), (T,F,false), (F,T,false), and (F,F,false) so learners cannot guess a single pattern.',
+        '• `explanation` MUST verify Assertion (A), verify Reason (R), and explicitly clarify whether R causes/explains A.',
+      ].join('\n');
+
+    case 'scale_estimation':
+      return [
+        'QUESTION FORMAT: NUMERIC SCALE ESTIMATION (ESTIMASI SKALA).',
+        '• Every question MUST ask for a concrete, verifiable quantitative fact, historical year, scientific constant, percentage, temperature, distance, pH, duration, or numeric benchmark grounded in the topic/material.',
+        '• `scaleMin` and `scaleMax` MUST define a clean, intuitive numeric range (`scaleMin < scaleMax`) with round bounds that do NOT give away the answer.',
+        '• `scaleStep` MUST be a clean positive increment (e.g., 1, 0.5, 0.1, 5, 10, 50) producing roughly 20 to 200 selectable steps across `[scaleMin, scaleMax]`.',
+        '• `scaleCorrectValue` MUST lie strictly within `[scaleMin, scaleMax]` and be a multiple of `scaleStep` from `scaleMin`. Vary its relative position across 10%–90% of the range across questions (NEVER always put the answer in the exact middle!).',
+        '• `scaleUnit` MUST be a short clear unit string (e.g., `"%"`, `"°C"`, `"tahun"`, `"km"`, `"pH"`, `""` if unitless) and `scaleUnitPosition` MUST be `"prefix"` (e.g., `"$"`, `"Rp"`) or `"suffix"` (most units).',
+        '• `scaleExactTolerance` (>= 0) defines the bullseye distance from `scaleCorrectValue` that still earns 100% (e.g., `0` for exact small counts/well-known single integers, or ~2–5% of span for broad estimates).',
+        '• `scaleMaxTolerance` (> `scaleExactTolerance`) defines the outer edge of the partial-credit close zone (typically ~12–25% of span, fair and realistic for the domain).',
+        '• `explanation` MUST state the exact factual value, briefly give intuitive anchor/reference points, and explain the underlying fact.',
+      ].join('\n');
+
     case 'short_answer':
       return [
         'QUESTION FORMAT: SHORT ANSWER (ISIAN SINGKAT).',
@@ -158,6 +216,87 @@ export function buildQuizResponseSchema(quizType: QuizType): Record<string, unkn
       },
     };
     requiredQuestionFields.push('matchingPairs');
+  } else if (quizType === 'categorization') {
+    baseQuestionProps.categories = {
+      type: 'ARRAY',
+      items: { type: 'STRING' },
+      minItems: 2,
+      maxItems: 3,
+    };
+    baseQuestionProps.categorizationItems = {
+      type: 'ARRAY',
+      minItems: 5,
+      maxItems: 8,
+      items: {
+        type: 'OBJECT',
+        properties: {
+          text: { type: 'STRING' },
+          categoryIndex: { type: 'INTEGER' },
+        },
+        required: ['text', 'categoryIndex'],
+      },
+    };
+    requiredQuestionFields.push('categories', 'categorizationItems');
+  } else if (quizType === 'cloze') {
+    baseQuestionProps.clozeTemplate = { type: 'STRING' };
+    baseQuestionProps.clozeBlanks = {
+      type: 'ARRAY',
+      items: { type: 'STRING' },
+      minItems: 2,
+      maxItems: 4,
+    };
+    baseQuestionProps.clozeDistractors = {
+      type: 'ARRAY',
+      items: { type: 'STRING' },
+      minItems: 2,
+      maxItems: 3,
+    };
+    requiredQuestionFields.push('clozeTemplate', 'clozeBlanks', 'clozeDistractors');
+  } else if (quizType === 'odd_one_out') {
+    baseQuestionProps.oddOneOutItems = {
+      type: 'ARRAY',
+      items: { type: 'STRING' },
+      minItems: 4,
+      maxItems: 5,
+    };
+    baseQuestionProps.oddOneOutIndex = { type: 'INTEGER' };
+    baseQuestionProps.oddOneOutSharedTrait = { type: 'STRING' };
+    requiredQuestionFields.push('oddOneOutItems', 'oddOneOutIndex', 'oddOneOutSharedTrait');
+  } else if (quizType === 'assertion_reason') {
+    baseQuestionProps.assertionText = { type: 'STRING' };
+    baseQuestionProps.reasonText = { type: 'STRING' };
+    baseQuestionProps.assertionTrue = { type: 'BOOLEAN' };
+    baseQuestionProps.reasonTrue = { type: 'BOOLEAN' };
+    baseQuestionProps.causalLink = { type: 'BOOLEAN' };
+    requiredQuestionFields.push(
+      'assertionText',
+      'reasonText',
+      'assertionTrue',
+      'reasonTrue',
+      'causalLink'
+    );
+  } else if (quizType === 'scale_estimation') {
+    baseQuestionProps.scaleMin = { type: 'NUMBER' };
+    baseQuestionProps.scaleMax = { type: 'NUMBER' };
+    baseQuestionProps.scaleStep = { type: 'NUMBER' };
+    baseQuestionProps.scaleUnit = { type: 'STRING' };
+    baseQuestionProps.scaleUnitPosition = {
+      type: 'STRING',
+      enum: ['prefix', 'suffix'],
+    };
+    baseQuestionProps.scaleCorrectValue = { type: 'NUMBER' };
+    baseQuestionProps.scaleExactTolerance = { type: 'NUMBER' };
+    baseQuestionProps.scaleMaxTolerance = { type: 'NUMBER' };
+    requiredQuestionFields.push(
+      'scaleMin',
+      'scaleMax',
+      'scaleStep',
+      'scaleUnit',
+      'scaleUnitPosition',
+      'scaleCorrectValue',
+      'scaleExactTolerance',
+      'scaleMaxTolerance'
+    );
   } else {
     baseQuestionProps.referenceAnswer = { type: 'STRING' };
     baseQuestionProps.gradingRubric = {

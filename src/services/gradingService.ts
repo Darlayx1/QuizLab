@@ -1,4 +1,8 @@
+import { isDeterministicQuizType } from '../constants/presets';
 import type {
+  AssertionReasonAnswer,
+  CategorizationAnswerMap,
+  ClozeAnswerMap,
   EvaluationProgress,
   GeneratedQuiz,
   MatchingAnswerMap,
@@ -11,14 +15,39 @@ import type {
   UserAnswerMap,
   UserAnswerValue,
 } from '../types/quiz';
+import { formatScaleNumber, formatScaleValue } from '../utils/scaleFormat';
 import { evaluateOpenAnswersWithAI } from './geminiClient';
+
+export function isAssertionReasonAnswer(
+  value: UserAnswerValue
+): value is AssertionReasonAnswer {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    'assertionTrue' in value &&
+    'reasonTrue' in value &&
+    'causalLink' in value
+  );
+}
 
 export function isMatchingAnswerMap(value: UserAnswerValue): value is MatchingAnswerMap {
   return (
     typeof value === 'object' &&
     value !== null &&
-    !Array.isArray(value)
+    !Array.isArray(value) &&
+    !isAssertionReasonAnswer(value)
   );
+}
+
+export function isCategorizationAnswerMap(
+  value: UserAnswerValue
+): value is CategorizationAnswerMap {
+  return isMatchingAnswerMap(value);
+}
+
+export function isClozeAnswerMap(value: UserAnswerValue): value is ClozeAnswerMap {
+  return isMatchingAnswerMap(value);
 }
 
 /**
@@ -160,6 +189,402 @@ export function evaluateMatchingAnswer(
   };
 }
 
+/**
+ * Evaluates a Categorization question with proportional partial credit per item.
+ * Unplaced items score 0. Score is capped at 99 unless all items are placed accurately.
+ */
+export function evaluateCategorizationAnswer(
+  question: QuizQuestion,
+  userAssignments: CategorizationAnswerMap,
+  language: QuizLanguage
+): QuestionEvaluation {
+  const isIndonesian = language === 'id';
+  const items = question.categorizationItems ?? [];
+  const total = items.length;
+  const answeredCount = items.reduce(
+    (acc, _, idx) => (typeof userAssignments[idx] === 'number' ? acc + 1 : acc),
+    0
+  );
+
+  if (total === 0 || answeredCount === 0) {
+    return {
+      questionId: question.id,
+      score: 0,
+      status: 'unanswered',
+      feedback: isIndonesian
+        ? 'Belum ada item yang dikelompokkan.'
+        : 'No items were assigned to any category.',
+    };
+  }
+
+  let correctItems = 0;
+  for (let idx = 0; idx < total; idx++) {
+    if (userAssignments[idx] === items[idx].categoryIndex) {
+      correctItems += 1;
+    }
+  }
+
+  let score = Math.round((correctItems / total) * 100);
+  if (correctItems === total) {
+    score = 100;
+  } else if (score === 100) {
+    score = 99;
+  }
+
+  const status =
+    correctItems === total ? 'correct' : correctItems > 0 ? 'partial' : 'incorrect';
+  const unplaced = total - answeredCount;
+
+  let feedback: string;
+  if (status === 'correct') {
+    feedback = isIndonesian
+      ? `Seluruh ${total} item berhasil dikelompokkan dengan tepat.`
+      : `All ${total} items were categorized accurately.`;
+  } else if (status === 'partial') {
+    feedback = isIndonesian
+      ? `Sebagian tepat: ${correctItems} dari ${total} item berada di kategori yang benar (${score}%)${
+          unplaced > 0 ? ` · ${unplaced} item belum ditempatkan` : ''
+        }.`
+      : `Partially correct: ${correctItems} of ${total} items placed in the right category (${score}%)${
+          unplaced > 0 ? ` · ${unplaced} unplaced` : ''
+        }.`;
+  } else {
+    feedback = isIndonesian
+      ? `Belum ada item yang berada di kategori tepat (0 dari ${total}).`
+      : `None of the placed items matched their correct category (0 of ${total}).`;
+  }
+
+  return {
+    questionId: question.id,
+    score,
+    status,
+    feedback,
+  };
+}
+
+/**
+ * Evaluates a Tap-to-Fill Cloze question with proportional partial credit per blank.
+ * Uses case-insensitive trimmed text comparison so duplicate words across blanks are graded fairly.
+ */
+export function evaluateClozeAnswer(
+  question: QuizQuestion,
+  userBlanks: ClozeAnswerMap,
+  language: QuizLanguage
+): QuestionEvaluation {
+  const isIndonesian = language === 'id';
+  const blanks = question.clozeBlanks ?? [];
+  const bank = question.clozeBank ?? [];
+  const total = blanks.length;
+
+  const filledCount = blanks.reduce(
+    (acc, _, idx) => (typeof userBlanks[idx] === 'number' ? acc + 1 : acc),
+    0
+  );
+
+  if (total === 0 || filledCount === 0) {
+    return {
+      questionId: question.id,
+      score: 0,
+      status: 'unanswered',
+      feedback: isIndonesian
+        ? 'Belum ada bagian rumpang yang diisi.'
+        : 'No blanks were filled for this question.',
+    };
+  }
+
+  let correctBlanks = 0;
+  for (let i = 0; i < total; i++) {
+    const bankIdx = userBlanks[i];
+    if (typeof bankIdx !== 'number') continue;
+    const chosenText = bank[bankIdx]?.trim().toLowerCase() ?? '';
+    const expectedText = blanks[i].trim().toLowerCase();
+    if (chosenText.length > 0 && chosenText === expectedText) {
+      correctBlanks += 1;
+    }
+  }
+
+  let score = Math.round((correctBlanks / total) * 100);
+  if (correctBlanks === total) {
+    score = 100;
+  } else if (score === 100) {
+    score = 99;
+  }
+
+  const status =
+    correctBlanks === total ? 'correct' : correctBlanks > 0 ? 'partial' : 'incorrect';
+  const emptyCount = total - filledCount;
+
+  let feedback: string;
+  if (status === 'correct') {
+    feedback = isIndonesian
+      ? `Seluruh ${total} rumpang berhasil dilengkapi dengan tepat.`
+      : `All ${total} blanks were completed accurately.`;
+  } else if (status === 'partial') {
+    feedback = isIndonesian
+      ? `Sebagian tepat: ${correctBlanks} dari ${total} rumpang benar (${score}%)${
+          emptyCount > 0 ? ` · ${emptyCount} rumpang belum diisi` : ''
+        }.`
+      : `Partially correct: ${correctBlanks} of ${total} blanks filled accurately (${score}%)${
+          emptyCount > 0 ? ` · ${emptyCount} unfilled` : ''
+        }.`;
+  } else {
+    feedback = isIndonesian
+      ? `Belum ada rumpang yang terisi dengan tepat (0 dari ${total}).`
+      : `None of the filled blanks matched the answer key (0 of ${total}).`;
+  }
+
+  return {
+    questionId: question.id,
+    score,
+    status,
+    feedback,
+  };
+}
+
+/**
+ * Evaluates an Odd One Out question deterministically (binary 100 / 0) and reveals the hidden trait.
+ */
+export function evaluateOddOneOutAnswer(
+  question: QuizQuestion,
+  userIndex: number | null,
+  language: QuizLanguage
+): QuestionEvaluation {
+  const isIndonesian = language === 'id';
+  if (typeof userIndex !== 'number' || !Number.isInteger(userIndex)) {
+    return {
+      questionId: question.id,
+      score: 0,
+      status: 'unanswered',
+      feedback: isIndonesian
+        ? 'Anda belum memilih item penyusup.'
+        : 'You did not select an outlier item.',
+    };
+  }
+
+  const isCorrect = userIndex === question.oddOneOutIndex;
+  const trait = question.oddOneOutSharedTrait?.trim();
+
+  if (isCorrect) {
+    return {
+      questionId: question.id,
+      score: 100,
+      status: 'correct',
+      feedback: trait
+        ? isIndonesian
+          ? `Tepat! Pola kelompok lainnya: ${trait}`
+          : `Correct! Shared group pattern: ${trait}`
+        : isIndonesian
+          ? 'Tepat! Anda berhasil menemukan sang penyusup.'
+          : 'Correct! You identified the outlier.',
+    };
+  }
+
+  return {
+    questionId: question.id,
+    score: 0,
+    status: 'incorrect',
+    feedback: trait
+      ? isIndonesian
+        ? `Belum tepat. Pola yang menyatukan kelompok lainnya: ${trait}`
+        : `Incorrect. The hidden pattern unifying the group is: ${trait}`
+      : isIndonesian
+        ? 'Pilihan Anda masih termasuk dalam pola kelompok.'
+        : 'Your selection still fits the shared group pattern.',
+  };
+}
+
+/**
+ * Evaluates a Structured Assertion–Reason question using a fair, monotonic 3-component matrix:
+ * - Key (T, T): both truths + causal link right -> 100; both truths right, causal wrong -> 65; 1 truth right -> 35; 0 -> 0.
+ * - Key non-(T, T): both truths right -> 100; 1 truth right -> 50 (or 35 if user falsely claimed causal link); 0 -> 0.
+ */
+export function evaluateAssertionReasonAnswer(
+  question: QuizQuestion,
+  userAnswer: AssertionReasonAnswer | null,
+  language: QuizLanguage
+): QuestionEvaluation {
+  const isIndonesian = language === 'id';
+
+  if (
+    !userAnswer ||
+    (userAnswer.assertionTrue === null &&
+      userAnswer.reasonTrue === null &&
+      userAnswer.causalLink === null)
+  ) {
+    return {
+      questionId: question.id,
+      score: 0,
+      status: 'unanswered',
+      feedback: isIndonesian
+        ? 'Evaluasi Pernyataan dan Alasan belum diisi.'
+        : 'Assertion and Reason evaluation was not submitted.',
+    };
+  }
+
+  const keyA = Boolean(question.assertionTrue);
+  const keyR = Boolean(question.reasonTrue);
+  const keyC = keyA && keyR ? Boolean(question.causalLink) : false;
+
+  const userA = userAnswer.assertionTrue;
+  const userR = userAnswer.reasonTrue;
+  const userC = userA === true && userR === true ? userAnswer.causalLink : false;
+
+  const aRight = userA !== null && userA === keyA;
+  const rRight = userR !== null && userR === keyR;
+  const truthMatches = (aRight ? 1 : 0) + (rRight ? 1 : 0);
+
+  let score: number;
+  let status: 'correct' | 'partial' | 'incorrect';
+  let feedback: string;
+
+  if (keyA && keyR) {
+    if (truthMatches === 2 && userC !== null && userC === keyC) {
+      score = 100;
+      status = 'correct';
+      feedback = isIndonesian
+        ? 'Penilaian Pernyataan, Alasan, dan hubungan sebab–akibat Anda tepat 100%.'
+        : 'Your evaluation of Assertion, Reason, and their causal link is 100% accurate.';
+    } else if (truthMatches === 2) {
+      score = 65;
+      status = 'partial';
+      feedback = isIndonesian
+        ? 'Sebagian tepat: kebenaran Pernyataan dan Alasan sudah benar, tetapi penilaian hubungan sebab–akibatnya belum tepat.'
+        : 'Partially correct: both Assertion and Reason truth values are right, but the causal link judgment is off.';
+    } else if (truthMatches === 1) {
+      score = 35;
+      status = 'partial';
+      feedback = isIndonesian
+        ? `Sebagian tepat: penilaian ${
+            aRight ? 'Pernyataan (A)' : 'Alasan (R)'
+          } sudah benar, namun klaim lainnya keliru.`
+        : `Partially correct: your ${
+            aRight ? 'Assertion (A)' : 'Reason (R)'
+          } judgment is right, while the other statement is inaccurate.`;
+    } else {
+      score = 0;
+      status = 'incorrect';
+      feedback = isIndonesian
+        ? 'Penilaian kebenaran Pernyataan dan Alasan belum sesuai dengan kunci.'
+        : 'Neither the Assertion nor Reason truth judgment matched the answer key.';
+    }
+  } else {
+    if (truthMatches === 2) {
+      score = 100;
+      status = 'correct';
+      feedback = isIndonesian
+        ? 'Penilaian kebenaran Pernyataan dan Alasan Anda tepat 100%.'
+        : 'Your truth evaluation of both Assertion and Reason is 100% accurate.';
+    } else if (truthMatches === 1) {
+      const claimedFalseCausal = userA === true && userR === true && userAnswer.causalLink === true;
+      score = claimedFalseCausal ? 35 : 50;
+      status = 'partial';
+      feedback = isIndonesian
+        ? `Sebagian tepat: ${
+            aRight ? 'Pernyataan (A)' : 'Alasan (R)'
+          } sudah tepat, sedangkan ${
+            aRight ? 'Alasan (R)' : 'Pernyataan (A)'
+          } keliru${claimedFalseCausal ? ' (hubungan sebab–akibat tidak berlaku)' : ''}.`
+        : `Partially correct: ${
+            aRight ? 'Assertion (A)' : 'Reason (R)'
+          } is right, while ${
+            aRight ? 'Reason (R)' : 'Assertion (A)'
+          } is off${claimedFalseCausal ? ' (causal link does not apply)' : ''}.`;
+    } else {
+      score = 0;
+      status = 'incorrect';
+      feedback = isIndonesian
+        ? 'Penilaian kebenaran Pernyataan dan Alasan belum sesuai dengan kunci.'
+        : 'Neither the Assertion nor Reason truth judgment matched the answer key.';
+    }
+  }
+
+  return {
+    questionId: question.id,
+    score,
+    status,
+    feedback,
+  };
+}
+
+/**
+ * Evaluates a Numeric Scale Estimation question using a smooth, fair tolerance curve:
+ * - |x - target| <= exactTol -> 100 ('correct')
+ * - exactTol < |x - target| < maxTol -> smooth linear decay 99..1 ('partial')
+ * - |x - target| >= maxTol -> 0 ('incorrect')
+ */
+export function evaluateScaleEstimationAnswer(
+  question: QuizQuestion,
+  userValue: number | null,
+  language: QuizLanguage
+): QuestionEvaluation {
+  const isIndonesian = language === 'id';
+
+  if (typeof userValue !== 'number' || !Number.isFinite(userValue)) {
+    return {
+      questionId: question.id,
+      score: 0,
+      status: 'unanswered',
+      feedback: isIndonesian
+        ? 'Estimasi skala belum ditentukan.'
+        : 'No scale estimate was submitted.',
+    };
+  }
+
+  const target = question.scaleCorrectValue ?? 0;
+  const step = question.scaleStep ?? 1;
+  const unit = question.scaleUnit ?? '';
+  const unitPosition = question.scaleUnitPosition ?? 'suffix';
+  const exactTol = Math.max(0, question.scaleExactTolerance ?? 0);
+  const maxTol = Math.max(exactTol + step, question.scaleMaxTolerance ?? step);
+
+  const diff = Math.abs(userValue - target);
+  const eps = 1e-9;
+
+  const formattedUser = formatScaleValue(userValue, { unit, unitPosition, step, language });
+  const formattedTarget = formatScaleValue(target, { unit, unitPosition, step, language });
+  const formattedDiff = formatScaleNumber(diff, step, language, unit);
+  const signedPrefix = userValue > target ? '+' : userValue < target ? '−' : '±';
+  const diffDisplay = diff <= eps ? '0' : `${signedPrefix}${formattedDiff}`;
+
+  if (diff <= exactTol + eps) {
+    const isBullseye = diff <= eps;
+    return {
+      questionId: question.id,
+      score: 100,
+      status: 'correct',
+      feedback: isBullseye
+        ? isIndonesian
+          ? `Tepat sempurna! Estimasi Anda (${formattedUser}) persis sama dengan nilai kunci.`
+          : `Bullseye! Your estimate (${formattedUser}) matches the target value exactly.`
+        : isIndonesian
+          ? `Tepat dalam zona presisi! Estimasi ${formattedUser} hanya berselisih ${diffDisplay} dari nilai kunci ${formattedTarget}.`
+          : `Right inside the exact zone! Your estimate (${formattedUser}) is within ${diffDisplay} of ${formattedTarget}.`,
+    };
+  }
+
+  if (diff < maxTol - eps) {
+    const ratio = (diff - exactTol) / Math.max(eps, maxTol - exactTol);
+    const score = Math.min(99, Math.max(1, Math.round((1 - ratio) * 100)));
+    return {
+      questionId: question.id,
+      score,
+      status: 'partial',
+      feedback: isIndonesian
+        ? `Cukup dekat! Estimasi ${formattedUser} berselisih ${diffDisplay} dari nilai kunci ${formattedTarget} (skor kedekatan ${score}%).`
+        : `Close estimate! ${formattedUser} is off by ${diffDisplay} from ${formattedTarget} (${score}% proximity score).`,
+    };
+  }
+
+  return {
+    questionId: question.id,
+    score: 0,
+    status: 'incorrect',
+    feedback: isIndonesian
+      ? `Di luar zona toleransi: estimasi ${formattedUser} berselisih ${diffDisplay} dari nilai kunci ${formattedTarget}.`
+      : `Outside tolerance range: ${formattedUser} is off by ${diffDisplay} from target ${formattedTarget}.`,
+  };
+}
+
 export function evaluateSingleObjectiveQuestion(
   question: QuizQuestion,
   quizType: QuizType,
@@ -223,6 +648,46 @@ export function evaluateSingleObjectiveQuestion(
     return evaluateMatchingAnswer(
       question,
       isMatchingAnswerMap(userAnswer) ? userAnswer : {},
+      language
+    );
+  }
+
+  if (quizType === 'categorization') {
+    return evaluateCategorizationAnswer(
+      question,
+      isCategorizationAnswerMap(userAnswer) ? userAnswer : {},
+      language
+    );
+  }
+
+  if (quizType === 'cloze') {
+    return evaluateClozeAnswer(
+      question,
+      isClozeAnswerMap(userAnswer) ? userAnswer : {},
+      language
+    );
+  }
+
+  if (quizType === 'odd_one_out') {
+    return evaluateOddOneOutAnswer(
+      question,
+      typeof userAnswer === 'number' ? userAnswer : null,
+      language
+    );
+  }
+
+  if (quizType === 'assertion_reason') {
+    return evaluateAssertionReasonAnswer(
+      question,
+      isAssertionReasonAnswer(userAnswer) ? userAnswer : null,
+      language
+    );
+  }
+
+  if (quizType === 'scale_estimation') {
+    return evaluateScaleEstimationAnswer(
+      question,
+      typeof userAnswer === 'number' ? userAnswer : null,
       language
     );
   }
@@ -333,13 +798,8 @@ export async function gradeQuizSubmission(params: {
     signal,
   } = params;
 
-  // Deterministic instant evaluation: Multiple Choice, True/False, Ordering, Matching
-  if (
-    quiz.quizType === 'multiple_choice' ||
-    quiz.quizType === 'true_false' ||
-    quiz.quizType === 'ordering' ||
-    quiz.quizType === 'matching'
-  ) {
+  // Deterministic instant evaluation: all non-open-ended question types (no AI call)
+  if (isDeterministicQuizType(quiz.quizType)) {
     const evaluations = evaluateObjectiveQuiz(quiz, answers);
     return aggregateQuizResult({
       quiz,

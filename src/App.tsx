@@ -8,7 +8,8 @@ import { QuizPreparationPage } from './components/quiz/QuizPreparationPage';
 import { AiErrorModal, type AiErrorInfo } from './components/ui/AiErrorModal';
 import { AmbientCanvas } from './components/ui/AmbientCanvas';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
-import { DEFAULT_QUIZ_CONFIG } from './constants/presets';
+import { isQuestionAnswered } from './components/quiz/QuestionNavGrid';
+import { DEFAULT_QUIZ_CONFIG, isDeterministicQuizType } from './constants/presets';
 import { useApiKeyBank } from './hooks/useApiKeyBank';
 import { useTheme } from './hooks/useTheme';
 import { getFileFingerprint, processUploadedFile } from './services/fileProcessor';
@@ -525,15 +526,11 @@ export default function App() {
       setAiError(null);
       setElapsedSeconds(submittedElapsedSeconds);
 
-      const needsAiEvaluation =
-        quiz.quizType === 'short_answer' || quiz.quizType === 'essay';
+      const needsAiEvaluation = !isDeterministicQuizType(quiz.quizType);
 
-      const answeredCount = quiz.questions.filter((q) => {
-        const val = answers[q.id];
-        return typeof val === 'string'
-          ? val.trim().length > 0
-          : val !== null && val !== undefined;
-      }).length;
+      const answeredCount = quiz.questions.filter((q) =>
+        isQuestionAnswered(answers[q.id])
+      ).length;
 
       if (needsAiEvaluation && answeredCount > 0) {
         abortRef.current?.abort();

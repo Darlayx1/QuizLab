@@ -134,6 +134,41 @@ function resolvePalette({
         accent: 'bg-teal-300/[0.05] dark:bg-teal-500/[0.09]',
       };
     }
+    if (quizType === 'odd_one_out') {
+      return {
+        primary: 'bg-rose-400/[0.07] dark:bg-rose-500/[0.13]',
+        secondary: 'bg-pink-300/[0.055] dark:bg-pink-500/[0.10]',
+        accent: 'bg-indigo-300/[0.05] dark:bg-indigo-500/[0.09]',
+      };
+    }
+    if (quizType === 'categorization') {
+      return {
+        primary: 'bg-teal-400/[0.07] dark:bg-teal-500/[0.13]',
+        secondary: 'bg-emerald-300/[0.055] dark:bg-emerald-500/[0.10]',
+        accent: 'bg-indigo-300/[0.05] dark:bg-indigo-500/[0.09]',
+      };
+    }
+    if (quizType === 'cloze') {
+      return {
+        primary: 'bg-cyan-400/[0.07] dark:bg-cyan-500/[0.13]',
+        secondary: 'bg-sky-300/[0.055] dark:bg-sky-500/[0.10]',
+        accent: 'bg-indigo-300/[0.05] dark:bg-indigo-500/[0.09]',
+      };
+    }
+    if (quizType === 'assertion_reason') {
+      return {
+        primary: 'bg-blue-400/[0.07] dark:bg-blue-500/[0.13]',
+        secondary: 'bg-indigo-300/[0.055] dark:bg-indigo-500/[0.10]',
+        accent: 'bg-sky-300/[0.05] dark:bg-sky-500/[0.09]',
+      };
+    }
+    if (quizType === 'scale_estimation') {
+      return {
+        primary: 'bg-orange-400/[0.07] dark:bg-orange-500/[0.13]',
+        secondary: 'bg-amber-300/[0.055] dark:bg-amber-500/[0.10]',
+        accent: 'bg-emerald-300/[0.045] dark:bg-emerald-500/[0.08]',
+      };
+    }
     if (quizType === 'essay' || quizType === 'short_answer') {
       return {
         primary: 'bg-violet-400/[0.075] dark:bg-violet-500/[0.14]',

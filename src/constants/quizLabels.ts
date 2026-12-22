@@ -19,6 +19,51 @@ export interface QuizUiText {
   matchingRightTitle: string;
   matchingClearAll: string;
   matchingSelectedHint: string;
+  // Categorization
+  categorizationInstruction: string;
+  categorizationSelectedHint: string;
+  categorizationPoolTitle: string;
+  categorizationPoolDone: string;
+  categorizationEmptyBucket: string;
+  categorizationClearAll: string;
+  categorizationShouldBePrefix: string;
+  categorizationCorrectKeyTitle: string;
+  // Cloze
+  clozeInstruction: string;
+  clozeActiveSlotHintPrefix: string;
+  clozeWordBankTitle: string;
+  clozeClearAll: string;
+  clozeBlankLabelPrefix: string;
+  clozeCorrectPassageTitle: string;
+  // Odd One Out
+  oddOneOutInstruction: string;
+  oddOneOutBadge: string;
+  oddOneOutSharedTraitTitle: string;
+  oddOneOutKeyBadge: string;
+  oddOneOutMemberLabel: string;
+  // Assertion-Reason
+  assertionReasonInstruction: string;
+  assertionLabel: string;
+  reasonLabel: string;
+  causalConnectorLabel: string;
+  causalQuestionLabel: string;
+  causalYesLabel: string;
+  causalYesSub: string;
+  causalNoLabel: string;
+  causalNoSub: string;
+  causalNotApplicableNote: string;
+  causalRowLabel: string;
+  causalNotApplicableBadge: string;
+  assertionReasonCorrectKeyTitle: string;
+  // Scale Estimation
+  scaleInstruction: string;
+  scaleUntouchedHint: string;
+  scaleYourEstimateLabel: string;
+  scaleTargetLabel: string;
+  scaleDiffLabel: string;
+  scaleExactZoneLabel: string;
+  scaleCloseZoneLabel: string;
+  scaleEditHint: string;
   hintShow: string;
   hintHide: string;
   hintTitle: string;
@@ -122,6 +167,52 @@ const ID_TEXT: QuizUiText = {
   matchingRightTitle: 'Padanan / Pasangan',
   matchingClearAll: 'Reset pasangan',
   matchingSelectedHint: 'Pilih padanan di kolom kanan untuk item yang disorot',
+  categorizationInstruction:
+    'Pilih atau seret setiap item ke kategori yang paling tepat di bawah ini.',
+  categorizationSelectedHint: 'Ketuk salah satu kategori di bawah untuk menempatkan item yang disorot',
+  categorizationPoolTitle: 'Item Belum Dikelompokkan',
+  categorizationPoolDone: 'Semua item sudah ditempatkan',
+  categorizationEmptyBucket: 'Ketuk di sini untuk memasukkan item',
+  categorizationClearAll: 'Reset kelompok',
+  categorizationShouldBePrefix: 'Seharusnya:',
+  categorizationCorrectKeyTitle: 'Kunci Pengelompokan Benar',
+  clozeInstruction:
+    'Ketuk slot kosong lalu pilih kata yang paling tepat dari Bank Kata untuk melengkapi konteks.',
+  clozeActiveSlotHintPrefix: 'Mengisi Rumpang',
+  clozeWordBankTitle: 'Bank Kata',
+  clozeClearAll: 'Reset isian',
+  clozeBlankLabelPrefix: 'Rumpang',
+  clozeCorrectPassageTitle: 'Konteks Lengkap Benar',
+  oddOneOutInstruction:
+    'Temukan pola kesamaan tersembunyi di antara item berikut, lalu pilih 1 item yang tidak cocok.',
+  oddOneOutBadge: 'Penyusup',
+  oddOneOutSharedTraitTitle: 'Pola Kesamaan Kelompok',
+  oddOneOutKeyBadge: 'Kunci Penyusup',
+  oddOneOutMemberLabel: 'Anggota kelompok',
+  assertionReasonInstruction:
+    'Nilai kebenaran Pernyataan dan Alasan secara terpisah, lalu tentukan hubungan sebab–akibatnya jika keduanya benar.',
+  assertionLabel: 'Pernyataan (A)',
+  reasonLabel: 'Alasan (R)',
+  causalConnectorLabel: 'SEBAB',
+  causalQuestionLabel: 'Apakah Alasan (R) menjelaskan secara langsung mengapa Pernyataan (A) benar?',
+  causalYesLabel: 'Ya, Berhubungan Sebab–Akibat',
+  causalYesSub: 'Alasan secara langsung menjelaskan pernyataan',
+  causalNoLabel: 'Tidak Berhubungan',
+  causalNoSub: 'Keduanya benar, tetapi berdiri sendiri',
+  causalNotApplicableNote:
+    'Hubungan sebab–akibat tidak berlaku karena salah satu atau kedua klaim bernilai Salah. Jawaban Anda sudah lengkap.',
+  causalRowLabel: 'Hubungan Sebab–Akibat',
+  causalNotApplicableBadge: 'Tidak berlaku',
+  assertionReasonCorrectKeyTitle: 'Kunci Evaluasi Sebab–Akibat',
+  scaleInstruction:
+    'Geser penggaris, ketuk titik skala, atau gunakan tombol − / + untuk menentukan estimasi paling akurat.',
+  scaleUntouchedHint: 'Geser atau ketuk penggaris untuk mulai menentukan estimasi Anda',
+  scaleYourEstimateLabel: 'Estimasi Anda',
+  scaleTargetLabel: 'Nilai Kunci',
+  scaleDiffLabel: 'Selisih',
+  scaleExactZoneLabel: 'Zona Tepat (100%)',
+  scaleCloseZoneLabel: 'Zona Dekat (Parsial)',
+  scaleEditHint: 'Ketuk angka untuk input manual',
   hintShow: 'Lihat Petunjuk',
   hintHide: 'Sembunyikan Petunjuk',
   hintTitle: 'Petunjuk Bertahap',
@@ -143,8 +234,13 @@ const ID_TEXT: QuizUiText = {
   quizTypeLabels: {
     multiple_choice: 'Pilihan Ganda',
     true_false: 'Benar atau Salah',
+    odd_one_out: 'Cari Sang Penyusup',
     ordering: 'Mengurutkan',
     matching: 'Menjodohkan',
+    categorization: 'Pengelompokan',
+    cloze: 'Lengkapi Rumpang',
+    assertion_reason: 'Sebab–Akibat',
+    scale_estimation: 'Estimasi Skala',
     short_answer: 'Isian Singkat',
     essay: 'Esai',
   },
@@ -240,6 +336,52 @@ const EN_TEXT: QuizUiText = {
   matchingRightTitle: 'Matching Target',
   matchingClearAll: 'Reset pairs',
   matchingSelectedHint: 'Select a matching target on the right for the highlighted item',
+  categorizationInstruction:
+    'Select or drag each item into the matching category bucket below.',
+  categorizationSelectedHint: 'Tap a category bucket below to place the highlighted item',
+  categorizationPoolTitle: 'Uncategorized Items',
+  categorizationPoolDone: 'All items placed',
+  categorizationEmptyBucket: 'Tap here to place an item',
+  categorizationClearAll: 'Reset groups',
+  categorizationShouldBePrefix: 'Belongs in:',
+  categorizationCorrectKeyTitle: 'Correct Categorization Key',
+  clozeInstruction:
+    'Select a blank slot and tap the best-fitting chip from the Word Bank to complete the passage.',
+  clozeActiveSlotHintPrefix: 'Filling Blank',
+  clozeWordBankTitle: 'Word Bank',
+  clozeClearAll: 'Reset blanks',
+  clozeBlankLabelPrefix: 'Blank',
+  clozeCorrectPassageTitle: 'Correct Complete Passage',
+  oddOneOutInstruction:
+    'Identify the hidden unifying trait shared by the group, then select the 1 outlier that does not belong.',
+  oddOneOutBadge: 'Outlier',
+  oddOneOutSharedTraitTitle: 'Hidden Shared Pattern',
+  oddOneOutKeyBadge: 'Correct Outlier',
+  oddOneOutMemberLabel: 'Group member',
+  assertionReasonInstruction:
+    'Evaluate the truth of Assertion and Reason separately, then judge their causal relationship if both are true.',
+  assertionLabel: 'Assertion (A)',
+  reasonLabel: 'Reason (R)',
+  causalConnectorLabel: 'BECAUSE',
+  causalQuestionLabel: 'Does Reason (R) directly explain why Assertion (A) is true?',
+  causalYesLabel: 'Yes, Direct Cause & Effect',
+  causalYesSub: 'Reason directly explains the assertion',
+  causalNoLabel: 'No Causal Link',
+  causalNoSub: 'Both are true, but independent',
+  causalNotApplicableNote:
+    'Causal link is not applicable because at least one statement is False. Your response is complete.',
+  causalRowLabel: 'Causal Relationship',
+  causalNotApplicableBadge: 'Not applicable',
+  assertionReasonCorrectKeyTitle: 'Assertion–Reason Answer Key',
+  scaleInstruction:
+    'Slide the ruler, tap a tick, or use the − / + fine controls to place your closest estimate.',
+  scaleUntouchedHint: 'Drag or tap along the ruler to set your estimate',
+  scaleYourEstimateLabel: 'Your Estimate',
+  scaleTargetLabel: 'Target Value',
+  scaleDiffLabel: 'Offset',
+  scaleExactZoneLabel: 'Exact Zone (100%)',
+  scaleCloseZoneLabel: 'Close Zone (Partial)',
+  scaleEditHint: 'Tap value to type precisely',
   hintShow: 'Show Hint',
   hintHide: 'Hide Hint',
   hintTitle: 'Study Hint',
@@ -261,8 +403,13 @@ const EN_TEXT: QuizUiText = {
   quizTypeLabels: {
     multiple_choice: 'Multiple Choice',
     true_false: 'True or False',
+    odd_one_out: 'Odd One Out',
     ordering: 'Ordering',
     matching: 'Matching',
+    categorization: 'Categorization',
+    cloze: 'Fill in the Blanks',
+    assertion_reason: 'Assertion–Reason',
+    scale_estimation: 'Scale Estimation',
     short_answer: 'Short Answer',
     essay: 'Essay',
   },

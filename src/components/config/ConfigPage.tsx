@@ -39,6 +39,7 @@ import {
   MIN_PER_QUESTION_SECONDS,
   MIN_TOTAL_DURATION_MINUTES,
   QUESTION_COUNT_PRESETS,
+  QUIZ_TYPES,
   SOURCE_STRICTNESS_OPTIONS,
   WRITING_STYLE_PRESETS,
   WRITING_STYLE_SUGGESTIONS,
@@ -48,6 +49,7 @@ import {
   getSmartPerQuestionSeconds,
   getSmartTotalDurationMinutes,
   getSourceStrictnessMeta,
+  isDeterministicQuizType,
 } from '../../constants/presets';
 import type { ApiKeyBankSummary, ApiKeyBankTab } from '../../types/apiKeyBank';
 import type { QuizConfig, QuizType, UploadedMaterial } from '../../types/quiz';
@@ -387,7 +389,7 @@ export function ConfigPage({
     setApiFocusSignal((prev) => prev + 1);
   };
 
-  const isOpenEndedType = config.quizType === 'essay' || config.quizType === 'short_answer';
+  const isOpenEndedType = !isDeterministicQuizType(config.quizType);
 
   return (
     <AnimatePresence mode="wait" initial={false}>
@@ -548,7 +550,7 @@ export function ConfigPage({
                     Tipe Pertanyaan
                   </h2>
                   <span className="text-[11px] font-medium text-zinc-400 dark:text-zinc-500">
-                    6 format interaktif
+                    {QUIZ_TYPES.length} format interaktif
                   </span>
                 </div>
 

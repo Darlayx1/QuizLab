@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { Check, Flag, Lock } from 'lucide-react';
 import { SPRING_BOUNCY, SPRING_SNAPPY } from '../../constants/motion';
+import { isAssertionReasonAnswer } from '../../services/gradingService';
 import type { NavigationMode, QuizQuestion, UserAnswerMap } from '../../types/quiz';
 
 interface QuestionNavGridProps {
@@ -15,7 +16,15 @@ interface QuestionNavGridProps {
 export function isQuestionAnswered(value: UserAnswerMap[number]): boolean {
   if (value === null || value === undefined) return false;
   if (typeof value === 'string') return value.trim().length > 0;
+  if (typeof value === 'number') return Number.isFinite(value);
   if (Array.isArray(value)) return value.length > 0;
+  if (isAssertionReasonAnswer(value)) {
+    if (value.assertionTrue === null || value.reasonTrue === null) return false;
+    if (value.assertionTrue && value.reasonTrue) {
+      return value.causalLink !== null;
+    }
+    return true;
+  }
   if (typeof value === 'object') return Object.keys(value).length > 0;
   return true;
 }

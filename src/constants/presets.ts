@@ -36,6 +36,17 @@ export const QUIZ_TYPES: readonly QuizTypeMeta[] = [
     badgeText: 'Biner · Cepat',
   },
   {
+    id: 'odd_one_out',
+    label: 'Cari Sang Penyusup',
+    shortLabel: 'Penyusup',
+    description: 'Temukan 1 item yang menyimpang dari pola kesamaan tersembunyi.',
+    detailHint: 'Melatih penalaran induktif dan abstraksi pola dalam sekali pilih.',
+    evaluationLabel: 'Penilaian Instan',
+    evaluationKind: 'instant',
+    supportsPartialCredit: false,
+    badgeText: 'Induktif · Pola',
+  },
+  {
     id: 'ordering',
     label: 'Mengurutkan',
     shortLabel: 'Mengurutkan',
@@ -56,6 +67,50 @@ export const QUIZ_TYPES: readonly QuizTypeMeta[] = [
     evaluationKind: 'partial_instant',
     supportsPartialCredit: true,
     badgeText: 'Nilai Parsial',
+  },
+  {
+    id: 'categorization',
+    label: 'Pengelompokan',
+    shortLabel: 'Kelompokkan',
+    description: 'Kelompokkan 5–8 item ke dalam 2–3 kategori yang paling tepat.',
+    detailHint: 'Menguji taksonomi & pembedaan ciri konsep dengan skor parsial per item.',
+    evaluationLabel: 'Nilai Parsial Instan',
+    evaluationKind: 'partial_instant',
+    supportsPartialCredit: true,
+    badgeText: 'Taksonomi · Parsial',
+  },
+  {
+    id: 'cloze',
+    label: 'Lengkapi Rumpang',
+    shortLabel: 'Rumpang',
+    description: 'Isi 2–4 bagian kosong dalam konteks utuh dari bank kata berpengecoh.',
+    detailHint: 'Tap-to-fill tanpa mengetik; menguji pemahaman struktur dan konteks.',
+    evaluationLabel: 'Nilai Parsial Instan',
+    evaluationKind: 'partial_instant',
+    supportsPartialCredit: true,
+    badgeText: 'Bank Kata · Parsial',
+  },
+  {
+    id: 'assertion_reason',
+    label: 'Sebab–Akibat',
+    shortLabel: 'Sebab–Akibat',
+    description: 'Uji kebenaran Pernyataan, Alasan, dan keterkaitan kausalitas keduanya.',
+    detailHint: 'Toggle terstruktur dengan matriks skor 3 komponen tanpa opsi A–E rumit.',
+    evaluationLabel: 'Nilai Parsial Instan',
+    evaluationKind: 'partial_instant',
+    supportsPartialCredit: true,
+    badgeText: 'Logika · Kausal',
+  },
+  {
+    id: 'scale_estimation',
+    label: 'Estimasi Skala',
+    shortLabel: 'Estimasi Skala',
+    description: 'Geser penggaris skala untuk memperkirakan angka, tahun, atau besaran.',
+    detailHint: 'Melatih intuisi angka dengan penilaian zona toleransi presisi & dekat.',
+    evaluationLabel: 'Nilai Parsial Instan',
+    evaluationKind: 'partial_instant',
+    supportsPartialCredit: true,
+    badgeText: 'Toleransi · Skala',
   },
   {
     id: 'short_answer',
@@ -91,16 +146,26 @@ export const MAX_PER_QUESTION_SECONDS = 1800;
  * Smart default duration in seconds per question based on quiz type:
  * - Pilihan Ganda: 60 detik
  * - Benar/Salah: 30 detik
+ * - Cari Sang Penyusup: 45 detik
+ * - Estimasi Skala: 45 detik
+ * - Lengkapi Rumpang: 75 detik
+ * - Sebab–Akibat: 75 detik
  * - Isian Singkat: 90 detik
  * - Mengurutkan: 90 detik
+ * - Pengelompokan: 90 detik
  * - Menjodohkan: 120 detik
  * - Esai: 600 detik (10 menit)
  */
 export const SMART_PER_QUESTION_SECONDS: Record<QuizType, number> = {
   multiple_choice: 60,
   true_false: 30,
+  odd_one_out: 45,
+  scale_estimation: 45,
+  cloze: 75,
+  assertion_reason: 75,
   short_answer: 90,
   ordering: 90,
+  categorization: 90,
   matching: 120,
   essay: 600,
 };
@@ -283,10 +348,18 @@ export function getSourceStrictnessMeta(mode: SourceStrictness): SourceStrictnes
   return SOURCE_STRICTNESS_OPTIONS.find((item) => item.id === mode) ?? SOURCE_STRICTNESS_OPTIONS[1];
 }
 
+export function isDeterministicQuizType(type: QuizType): boolean {
+  return type !== 'short_answer' && type !== 'essay';
+}
+
 export function supportsPartialStatus(type: QuizType): boolean {
   return (
     type === 'ordering' ||
     type === 'matching' ||
+    type === 'categorization' ||
+    type === 'cloze' ||
+    type === 'assertion_reason' ||
+    type === 'scale_estimation' ||
     type === 'short_answer' ||
     type === 'essay'
   );

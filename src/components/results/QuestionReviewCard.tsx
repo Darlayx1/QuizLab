@@ -14,7 +14,12 @@ import {
 import { EASE_PREMIUM } from '../../constants/motion';
 import { OPTION_LETTERS, supportsPartialStatus } from '../../constants/presets';
 import { getQuizUiText } from '../../constants/quizLabels';
-import { isMatchingAnswerMap } from '../../services/gradingService';
+import {
+  isAssertionReasonAnswer,
+  isCategorizationAnswerMap,
+  isClozeAnswerMap,
+  isMatchingAnswerMap,
+} from '../../services/gradingService';
 import type {
   QuestionEvaluation,
   QuizLanguage,
@@ -22,6 +27,9 @@ import type {
   QuizType,
   UserAnswerValue,
 } from '../../types/quiz';
+import { formatScaleNumber, formatScaleValue } from '../../utils/scaleFormat';
+import { ClozeInlineText, parseClozeTemplate } from '../quiz/ClozeQuestionInput';
+import { ScaleRulerTrack } from '../quiz/ScaleRulerTrack';
 import { MarkdownContent } from '../ui/MarkdownContent';
 
 interface QuestionReviewCardProps {
@@ -89,6 +97,9 @@ export function QuestionReviewCard({
   const showNumericScore = supportsPartialStatus(quizType);
   const userOrder = Array.isArray(userAnswer) ? userAnswer : null;
   const userMatchingMap = isMatchingAnswerMap(userAnswer) ? userAnswer : null;
+  const userCategorizationMap = isCategorizationAnswerMap(userAnswer) ? userAnswer : null;
+  const userClozeMap = isClozeAnswerMap(userAnswer) ? userAnswer : null;
+  const userAssertionReason = isAssertionReasonAnswer(userAnswer) ? userAnswer : null;
   const hasAiFeedback =
     isOpenEnded &&
     evaluation.status !== 'unanswered' &&
@@ -473,6 +484,466 @@ export function QuestionReviewCard({
               )}
             </div>
           )}
+
+          {quizType === 'categorization' &&
+            question.categories &&
+            question.categorizationItems && (
+              <div className="space-y-3">
+                <div className="space-y-2">
+                  {question.categorizationItems.map((item, itemIdx) => {
+                    const chosenCatIdx = userCategorizationMap?.[itemIdx];
+                    const isUnplaced = typeof chosenCatIdx !== 'number';
+                    const isCorrectCat = !isUnplaced && chosenCatIdx === item.categoryIndex;
+                    const chosenCatName = !isUnplaced
+                      ? question.categories?.[chosenCatIdx] ?? null
+                      : null;
+                    const correctCatName = question.categories?.[item.categoryIndex] ?? '';
+
+                    const rowTone = isCorrectCat
+                      ? 'bg-emerald-50/80 dark:bg-emerald-500/12'
+                      : isUnplaced
+                        ? 'surface-control'
+                        : 'bg-rose-50/80 dark:bg-rose-500/12';
+
+                    return (
+                      <div
+                        key={itemIdx}
+                        className={`rounded-2xl p-3.5 text-xs sm:text-sm ${rowTone}`}
+                      >
+                        <div className="flex items-start justify-between gap-2.5">
+                          <div className="min-w-0 flex-1">
+                            <div className="font-semibold text-zinc-900 dark:text-zinc-100">
+                              <MarkdownContent
+                                content={item.text}
+                                compact
+                                className="text-xs sm:text-sm"
+                              />
+                            </div>
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11.5px]">
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold ${
+                                  isCorrectCat
+                                    ? 'bg-emerald-600 text-white'
+                                    : isUnplaced
+                                      ? 'bg-zinc-200/80 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+                                      : 'bg-rose-600 text-white'
+                                }`}
+                              >
+                                {chosenCatName ?? ui.unansweredText}
+                              </span>
+                              {!isCorrectCat && (
+                                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-600/15 px-2 py-0.5 font-semibold text-emerald-800 dark:bg-emerald-500/25 dark:text-emerald-200">
+                                  <span>{ui.categorizationShouldBePrefix}</span>
+                                  <span>{correctCatName}</span>
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="mt-0.5 shrink-0">
+                            {isCorrectCat ? (
+                              <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                            ) : isUnplaced ? (
+                              <CircleDashed className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
+                            ) : (
+                              <X className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {evaluation.feedback && (
+                  <div className={`rounded-2xl px-4 py-3 text-xs ${statusMeta.feedbackBox}`}>
+                    <MarkdownContent content={evaluation.feedback} className="text-xs sm:text-sm" />
+                  </div>
+                )}
+              </div>
+            )}
+
+          {quizType === 'cloze' &&
+            question.clozeTemplate &&
+            question.clozeBlanks &&
+            question.clozeBank && (
+              <div className="space-y-3">
+                <div className="surface-control rounded-2xl p-4 sm:p-5">
+                  <div className="text-sm leading-[2.1] text-zinc-900 sm:text-[15px] dark:text-zinc-100">
+                    {parseClozeTemplate(question.clozeTemplate, question.clozeBlanks.length).map(
+                      (seg, segIdx) => {
+                        if (seg.kind === 'text') {
+                          return <ClozeInlineText key={`rev-txt-${segIdx}`} text={seg.value} />;
+                        }
+                        const bIdx = seg.blankIndex;
+                        const bankIdx = userClozeMap?.[bIdx];
+                        const chosenText =
+                          typeof bankIdx === 'number' ? question.clozeBank?.[bankIdx] ?? null : null;
+                        const expectedText = question.clozeBlanks?.[bIdx] ?? '';
+                        const isBlankCorrect =
+                          chosenText !== null &&
+                          chosenText.trim().toLowerCase() === expectedText.trim().toLowerCase();
+
+                        return (
+                          <span
+                            key={`rev-blank-${bIdx}`}
+                            className="mx-1 inline-flex flex-wrap items-center gap-1 align-baseline"
+                          >
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-xl px-2 py-0.5 text-xs font-semibold sm:text-[13px] ${
+                                isBlankCorrect
+                                  ? 'bg-emerald-100/90 text-emerald-900 ring-1 ring-emerald-500/40 dark:bg-emerald-500/20 dark:text-emerald-200'
+                                  : chosenText !== null
+                                    ? 'bg-rose-100/90 text-rose-900 ring-1 ring-rose-500/40 dark:bg-rose-500/20 dark:text-rose-200'
+                                    : 'bg-zinc-200/80 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+                              }`}
+                            >
+                              <span className="font-mono text-[10px] opacity-70">#{bIdx + 1}</span>
+                              <span
+                                className={
+                                  !isBlankCorrect && chosenText !== null
+                                    ? 'line-through decoration-rose-500/80'
+                                    : ''
+                                }
+                              >
+                                {chosenText ?? ui.unansweredText}
+                              </span>
+                              {isBlankCorrect ? (
+                                <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                              ) : (
+                                <X className="h-3 w-3 text-rose-600 dark:text-rose-400" />
+                              )}
+                            </span>
+                            {!isBlankCorrect && (
+                              <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2 py-0.5 text-xs font-semibold text-white dark:bg-emerald-500">
+                                <Check className="h-3 w-3" />
+                                <span>{expectedText}</span>
+                              </span>
+                            )}
+                          </span>
+                        );
+                      }
+                    )}
+                  </div>
+                </div>
+
+                {evaluation.feedback && (
+                  <div className={`rounded-2xl px-4 py-3 text-xs ${statusMeta.feedbackBox}`}>
+                    <MarkdownContent content={evaluation.feedback} className="text-xs sm:text-sm" />
+                  </div>
+                )}
+              </div>
+            )}
+
+          {quizType === 'odd_one_out' && question.oddOneOutItems && (
+            <div className="space-y-3">
+              {question.oddOneOutSharedTrait && (
+                <div className="rounded-2xl bg-indigo-50/80 p-3.5 dark:bg-indigo-500/12">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                    <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                    <span>{ui.oddOneOutSharedTraitTitle}</span>
+                  </div>
+                  <p className="mt-1 text-xs font-medium leading-relaxed text-indigo-950 sm:text-sm dark:text-indigo-100">
+                    {question.oddOneOutSharedTrait}
+                  </p>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {question.oddOneOutItems.map((itemText, idx) => {
+                  const isCorrectOutlier = idx === question.oddOneOutIndex;
+                  const isUserChoice = userAnswer === idx;
+                  const letter = OPTION_LETTERS[idx] ?? String(idx + 1);
+
+                  let boxStyle = 'surface-control text-zinc-700 dark:text-zinc-300';
+                  let letterStyle =
+                    'bg-[var(--bg-surface)] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300';
+
+                  if (isCorrectOutlier) {
+                    boxStyle =
+                      'bg-emerald-50/90 text-emerald-950 ring-1 ring-emerald-400/45 dark:bg-emerald-500/15 dark:text-emerald-100';
+                    letterStyle = 'bg-emerald-600 text-white';
+                  } else if (isUserChoice) {
+                    boxStyle =
+                      'bg-rose-50/90 text-rose-950 ring-1 ring-rose-400/45 dark:bg-rose-500/15 dark:text-rose-100';
+                    letterStyle = 'bg-rose-600 text-white';
+                  }
+
+                  return (
+                    <div
+                      key={idx}
+                      className={`flex items-start justify-between gap-2.5 rounded-2xl px-3.5 py-2.5 text-sm ${boxStyle}`}
+                    >
+                      <div className="flex min-w-0 items-start gap-2.5">
+                        <span
+                          className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md font-mono text-[11px] font-bold ${letterStyle}`}
+                        >
+                          {letter}
+                        </span>
+                        <div className="min-w-0 pt-0.5">
+                          <MarkdownContent content={itemText} compact className="text-sm" />
+                        </div>
+                      </div>
+                      <div className="shrink-0 pt-0.5">
+                        {isCorrectOutlier ? (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-0.5 text-[10.5px] font-semibold text-white">
+                            <Check className="h-3 w-3" />
+                            <span>
+                              {isUserChoice ? ui.correctAnswerBadge : ui.oddOneOutKeyBadge}
+                            </span>
+                          </span>
+                        ) : isUserChoice ? (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-rose-600 px-2 py-0.5 text-[10.5px] font-semibold text-white">
+                            <X className="h-3 w-3" />
+                            <span>{ui.userAnswerLabel}</span>
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {userAnswer === null && (
+                <p className="inline-flex items-center gap-1.5 text-xs italic text-zinc-500 dark:text-zinc-400">
+                  <CircleDashed className="h-3.5 w-3.5 shrink-0" />
+                  <span>{ui.unansweredOptionNotice}</span>
+                </p>
+              )}
+            </div>
+          )}
+
+          {quizType === 'assertion_reason' &&
+            question.assertionText &&
+            question.reasonText && (
+              <div className="space-y-3">
+                {/* Statement & Reason Context */}
+                <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                  <div className="surface-control rounded-2xl p-3.5">
+                    <span className="text-[10.5px] font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">
+                      {ui.assertionLabel}
+                    </span>
+                    <div className="mt-1 text-xs leading-relaxed text-zinc-900 sm:text-sm dark:text-zinc-100">
+                      <MarkdownContent content={question.assertionText} compact />
+                    </div>
+                  </div>
+                  <div className="surface-control rounded-2xl p-3.5">
+                    <span className="text-[10.5px] font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                      {ui.reasonLabel}
+                    </span>
+                    <div className="mt-1 text-xs leading-relaxed text-zinc-900 sm:text-sm dark:text-zinc-100">
+                      <MarkdownContent content={question.reasonText} compact />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3-Row Truth & Causality Matrix */}
+                {(() => {
+                  const keyA = Boolean(question.assertionTrue);
+                  const keyR = Boolean(question.reasonTrue);
+                  const keyCApplicable = keyA && keyR;
+                  const keyC = keyCApplicable ? Boolean(question.causalLink) : false;
+
+                  const userA = userAssertionReason?.assertionTrue ?? null;
+                  const userR = userAssertionReason?.reasonTrue ?? null;
+                  const userBothTrue = userA === true && userR === true;
+                  const userC = userBothTrue ? userAssertionReason?.causalLink ?? null : null;
+
+                  const rows = [
+                    {
+                      label: ui.assertionLabel,
+                      userText:
+                        userA === null ? ui.unansweredText : userA ? ui.trueLabel : ui.falseLabel,
+                      keyText: keyA ? ui.trueLabel : ui.falseLabel,
+                      isCorrect: userA !== null && userA === keyA,
+                      isUnanswered: userA === null,
+                    },
+                    {
+                      label: ui.reasonLabel,
+                      userText:
+                        userR === null ? ui.unansweredText : userR ? ui.trueLabel : ui.falseLabel,
+                      keyText: keyR ? ui.trueLabel : ui.falseLabel,
+                      isCorrect: userR !== null && userR === keyR,
+                      isUnanswered: userR === null,
+                    },
+                    {
+                      label: ui.causalRowLabel,
+                      userText:
+                        userA === null || userR === null
+                          ? ui.unansweredText
+                          : !userBothTrue
+                            ? ui.causalNotApplicableBadge
+                            : userC === null
+                              ? ui.unansweredText
+                              : userC
+                                ? ui.causalYesLabel
+                                : ui.causalNoLabel,
+                      keyText: !keyCApplicable
+                        ? ui.causalNotApplicableBadge
+                        : keyC
+                          ? ui.causalYesLabel
+                          : ui.causalNoLabel,
+                      isCorrect: keyCApplicable
+                        ? userBothTrue && userC !== null && userC === keyC
+                        : userA !== null && userR !== null && (!userBothTrue || userC === false),
+                      isUnanswered:
+                        userA === null || userR === null || (userBothTrue && userC === null),
+                    },
+                  ];
+
+                  return (
+                    <div className="space-y-1.5">
+                      {rows.map((row, rIdx) => (
+                        <div
+                          key={rIdx}
+                          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs ${
+                            row.isCorrect
+                              ? 'bg-emerald-50/80 dark:bg-emerald-500/12'
+                              : row.isUnanswered
+                                ? 'surface-control'
+                                : 'bg-rose-50/80 dark:bg-rose-500/12'
+                          }`}
+                        >
+                          <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                            {row.label}
+                          </span>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`rounded-md px-2 py-0.5 font-semibold ${
+                                row.isCorrect
+                                  ? 'bg-emerald-600 text-white'
+                                  : row.isUnanswered
+                                    ? 'bg-zinc-200/80 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
+                                    : 'bg-rose-600 text-white'
+                              }`}
+                            >
+                              {row.userText}
+                            </span>
+                            {!row.isCorrect && (
+                              <span className="rounded-md bg-emerald-600/15 px-2 py-0.5 font-semibold text-emerald-800 dark:bg-emerald-500/25 dark:text-emerald-200">
+                                {ui.correctAnswerLabel}: {row.keyText}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+
+                {evaluation.feedback && (
+                  <div className={`rounded-2xl px-4 py-3 text-xs ${statusMeta.feedbackBox}`}>
+                    <MarkdownContent content={evaluation.feedback} className="text-xs sm:text-sm" />
+                  </div>
+                )}
+              </div>
+            )}
+
+          {quizType === 'scale_estimation' &&
+            typeof question.scaleMin === 'number' &&
+            typeof question.scaleMax === 'number' && (
+              <div className="space-y-3">
+                {(() => {
+                  const userNum = typeof userAnswer === 'number' ? userAnswer : null;
+                  const step = question.scaleStep ?? 1;
+                  const unit = question.scaleUnit ?? '';
+                  const unitPosition = question.scaleUnitPosition ?? 'suffix';
+                  const target = question.scaleCorrectValue ?? question.scaleMin;
+                  const exactTol = question.scaleExactTolerance ?? 0;
+                  const maxTol = question.scaleMaxTolerance ?? step;
+
+                  const formattedUser =
+                    userNum !== null
+                      ? formatScaleValue(userNum, { unit, unitPosition, step, language })
+                      : ui.unansweredText;
+                  const formattedTarget = formatScaleValue(target, {
+                    unit,
+                    unitPosition,
+                    step,
+                    language,
+                  });
+                  const diffText =
+                    userNum !== null
+                      ? (() => {
+                          const d = Math.abs(userNum - target);
+                          const sign = userNum > target ? '+' : userNum < target ? '−' : '';
+                          return d < 1e-9
+                            ? '0'
+                            : `${sign}${formatScaleNumber(d, step, language, unit)}`;
+                        })()
+                      : '—';
+
+                  return (
+                    <>
+                      <div className="surface-control rounded-2xl p-4 sm:p-5">
+                        <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                          <div className="rounded-xl bg-[var(--bg-surface)] px-3 py-2 dark:bg-zinc-900/70">
+                            <span className="block text-[10.5px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                              {ui.scaleYourEstimateLabel}
+                            </span>
+                            <span
+                              className={`mt-0.5 block font-mono text-sm font-bold ${
+                                userNum === null
+                                  ? 'italic font-normal text-zinc-500 dark:text-zinc-400'
+                                  : evaluation.status === 'correct'
+                                    ? 'text-emerald-700 dark:text-emerald-300'
+                                    : evaluation.status === 'partial'
+                                      ? 'text-amber-700 dark:text-amber-300'
+                                      : 'text-rose-700 dark:text-rose-300'
+                              }`}
+                            >
+                              {formattedUser}
+                            </span>
+                          </div>
+                          <div className="rounded-xl bg-emerald-50/85 px-3 py-2 dark:bg-emerald-500/12">
+                            <span className="block text-[10.5px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                              {ui.scaleTargetLabel}
+                            </span>
+                            <span className="mt-0.5 block font-mono text-sm font-bold text-emerald-950 dark:text-emerald-100">
+                              {formattedTarget}
+                            </span>
+                          </div>
+                          <div className="rounded-xl bg-[var(--bg-surface)] px-3 py-2 dark:bg-zinc-900/70">
+                            <span className="block text-[10.5px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                              {ui.scaleDiffLabel}
+                            </span>
+                            <span className="mt-0.5 block font-mono text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                              {diffText}
+                            </span>
+                          </div>
+                        </div>
+
+                        <ScaleRulerTrack
+                          min={question.scaleMin}
+                          max={question.scaleMax}
+                          step={step}
+                          unit={unit}
+                          unitPosition={unitPosition}
+                          language={language}
+                          value={userNum}
+                          interactive={false}
+                          reveal={{
+                            target,
+                            exactTolerance: exactTol,
+                            maxTolerance: maxTol,
+                            status: evaluation.status,
+                          }}
+                        />
+                      </div>
+
+                      {evaluation.feedback && (
+                        <div className={`rounded-2xl px-4 py-3 text-xs ${statusMeta.feedbackBox}`}>
+                          <MarkdownContent
+                            content={evaluation.feedback}
+                            className="text-xs sm:text-sm"
+                          />
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+              </div>
+            )}
 
           {isOpenEnded && (
             <div className="space-y-3">

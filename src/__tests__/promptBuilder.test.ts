@@ -89,6 +89,70 @@ describe('promptBuilder', () => {
     expect(matchingSchema.properties.questions.items.required).toContain('matchingPairs');
   });
 
+  it('builds strict schemas and instructions for all 5 new deterministic question types', () => {
+    const cases: Array<{
+      type: QuizConfig['quizType'];
+      requiredFields: string[];
+      instructionFragment: string;
+    }> = [
+      {
+        type: 'categorization',
+        requiredFields: ['categories', 'categorizationItems'],
+        instructionFragment: 'CATEGORIZATION / SORTING BUCKETS',
+      },
+      {
+        type: 'cloze',
+        requiredFields: ['clozeTemplate', 'clozeBlanks', 'clozeDistractors'],
+        instructionFragment: 'TAP-TO-FILL CLOZE',
+      },
+      {
+        type: 'odd_one_out',
+        requiredFields: ['oddOneOutItems', 'oddOneOutIndex', 'oddOneOutSharedTrait'],
+        instructionFragment: 'ODD ONE OUT',
+      },
+      {
+        type: 'assertion_reason',
+        requiredFields: [
+          'assertionText',
+          'reasonText',
+          'assertionTrue',
+          'reasonTrue',
+          'causalLink',
+        ],
+        instructionFragment: 'STRUCTURED ASSERTION–REASON',
+      },
+      {
+        type: 'scale_estimation',
+        requiredFields: [
+          'scaleMin',
+          'scaleMax',
+          'scaleStep',
+          'scaleUnit',
+          'scaleUnitPosition',
+          'scaleCorrectValue',
+          'scaleExactTolerance',
+          'scaleMaxTolerance',
+        ],
+        instructionFragment: 'NUMERIC SCALE ESTIMATION',
+      },
+    ];
+
+    for (const c of cases) {
+      const schema = buildQuizResponseSchema(c.type) as {
+        properties: { questions: { items: { required: string[] } } };
+      };
+      for (const field of c.requiredFields) {
+        expect(schema.properties.questions.items.required).toContain(field);
+      }
+
+      const built = buildQuizGenerationPrompts('Kimia Dasar', [], {
+        ...DEFAULT_QUIZ_CONFIG,
+        quizType: c.type,
+      });
+      expect(built.systemInstruction).toContain(c.instructionFragment);
+    }
+  });
+
   it('injects materialContext and sourceStrictness policy (supporting, prioritized, strict_only)', () => {
     const baseCtx = 'Ringkasan fotosintesis: reaksi terang terjadi di tilakoid, siklus Calvin di stroma.';
 
