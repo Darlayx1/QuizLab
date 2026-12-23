@@ -81,6 +81,12 @@ export function AppHeader({
 
   return (
     <header className="sticky top-0 z-30 bg-transparent backdrop-blur-xl">
+      {/* Scroll-Reactive Translucent Canvas Veil (keeps top transparent, prevents muddy dark bleed-through when scrolling) */}
+      <motion.div
+        aria-hidden="true"
+        style={{ opacity: hairlineOpacity }}
+        className="pointer-events-none absolute inset-0 -z-10 bg-[var(--bg-canvas)]/88"
+      />
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4 sm:h-16 sm:px-6">
         {/* Brand Identity with Living Lens Micro-Animation */}
         <motion.button

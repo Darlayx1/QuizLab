@@ -105,6 +105,7 @@ export function ResultPage({
   );
 
   const weakCursorRef = useRef(-1);
+  const lastScrollYRef = useRef(0);
   const highlightTimerRef = useRef<number | null>(null);
   const reviewAnchorRef = useRef<HTMLDivElement | null>(null);
 
@@ -123,7 +124,17 @@ export function ResultPage({
 
   useEffect(() => {
     const onScroll = () => {
-      setShowFloatingDock(window.scrollY > 420);
+      const y = window.scrollY;
+      const delta = y - lastScrollYRef.current;
+      lastScrollYRef.current = y;
+
+      if (y <= 360) {
+        setShowFloatingDock(false);
+      } else if (delta > 10) {
+        setShowFloatingDock(false);
+      } else if (delta < -10) {
+        setShowFloatingDock(true);
+      }
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
@@ -384,7 +395,7 @@ export function ResultPage({
       initial="initial"
       animate="animate"
       exit="exit"
-      className="mx-auto w-full max-w-6xl px-4 pb-28 pt-5 sm:px-6 sm:pt-7 lg:pb-16"
+      className="mx-auto w-full max-w-6xl overflow-x-clip px-4 pb-28 pt-5 sm:px-6 sm:pt-7 lg:pb-16"
     >
       {/* 1. Score Hero */}
       <ScoreHeroCard
@@ -438,10 +449,13 @@ export function ResultPage({
         <div className="min-w-0">
           <h2 className="sr-only">{ui.reviewSectionTitle}</h2>
 
-          {/* Sticky Flat Filter, Search & Expand/Collapse Bar */}
-          <div className="sticky top-[56px] z-10 mb-3 space-y-2.5 border-b border-zinc-200/80 bg-white/90 py-3 backdrop-blur-xl sm:top-[64px] sm:mb-4 sm:rounded-2xl sm:border-0 sm:bg-[var(--bg-surface)]/92 sm:p-3 dark:border-zinc-800/80 dark:bg-zinc-950/90 dark:sm:bg-zinc-900/92">
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-wrap items-center gap-1.5">
+          {/* Filter, Search & Expand/Collapse Bar (In-Flow on Mobile/Tablet so Viewport Stays Open; Sticky on Desktop Only) */}
+          <div
+            data-testid="result-filter-bar"
+            className="mb-3 space-y-2.5 border-b border-zinc-200/80 py-3 sm:mb-4 sm:rounded-2xl sm:border-0 sm:bg-[var(--bg-surface)] sm:p-3 lg:sticky lg:top-[68px] lg:z-10 lg:bg-[var(--bg-surface)]/92 lg:backdrop-blur-xl dark:border-zinc-800/80 dark:lg:bg-zinc-900/92"
+          >
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
                 {filterButtons.map((btn) => {
                   const active = filter === btn.id;
                   return (
@@ -452,7 +466,7 @@ export function ResultPage({
                       type="button"
                       aria-pressed={active}
                       onClick={() => setFilter(btn.id)}
-                      className={`relative isolate z-0 inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-colors ${
+                      className={`relative isolate z-0 inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-medium transition-colors ${
                         active
                           ? 'text-white'
                           : 'surface-control text-zinc-700 hover:bg-zinc-200/80 dark:text-zinc-300 dark:hover:bg-zinc-800'
@@ -487,7 +501,7 @@ export function ResultPage({
                   transition={SPRING_SNAPPY}
                   type="button"
                   onClick={toggleAllVisibleExplanations}
-                  className={`surface-control inline-flex min-h-[36px] shrink-0 items-center gap-1.5 self-start rounded-xl px-3 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-200/80 hover:text-zinc-950 sm:self-auto dark:text-zinc-200 dark:hover:bg-zinc-800 ${focusRing}`}
+                  className={`surface-control inline-flex min-h-[34px] shrink-0 items-center gap-1.5 self-start rounded-xl px-3 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-200/80 hover:text-zinc-950 sm:self-auto dark:text-zinc-200 dark:hover:bg-zinc-800 ${focusRing}`}
                 >
                   {allVisibleOpen ? (
                     <>

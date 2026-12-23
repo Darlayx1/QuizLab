@@ -117,7 +117,7 @@ export function QuestionReviewCard({
       whileInView={supportsInView ? { opacity: 1, y: 0 } : undefined}
       viewport={supportsInView ? { once: true, amount: 0.05 } : undefined}
       transition={{ duration: 0.3, ease: EASE_PREMIUM }}
-      className={`surface-section scroll-mt-32 overflow-hidden transition-colors duration-300 focus:outline-none sm:p-0 ${
+      className={`surface-section scroll-mt-20 overflow-hidden transition-colors duration-300 focus:outline-none sm:p-0 lg:scroll-mt-36 ${
         isHighlighted
           ? 'animate-sonar-highlight ring-2 ring-indigo-500/45 dark:ring-indigo-400/45'
           : ''

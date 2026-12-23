@@ -132,19 +132,19 @@ export function ExploreSectionCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.28, ease: EASE_PREMIUM }}
       aria-label={section.title}
-      className={`surface-section scroll-mt-32 transition-shadow duration-300 focus:outline-none ${
+      className={`surface-section w-full min-w-0 max-w-full scroll-mt-20 transition-shadow duration-300 focus:outline-none lg:scroll-mt-28 ${
         isHighlighted
           ? 'animate-sonar-highlight sm:ring-2 sm:ring-indigo-500/60 dark:sm:ring-indigo-400/60'
           : ''
       }`}
     >
       {/* Clean Editorial Section Header */}
-      <div className="flex flex-wrap items-start justify-between gap-2.5 sm:gap-3">
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-2.5 sm:gap-3">
         <button
           type="button"
           onClick={onToggleExpanded}
           aria-expanded={expanded}
-          className={`group flex min-w-0 flex-1 items-start gap-3 rounded-2xl text-left ${focusRing}`}
+          className={`group flex min-w-0 flex-1 items-start gap-2.5 rounded-2xl text-left sm:gap-3 ${focusRing}`}
         >
           <span
             className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl transition-transform duration-200 group-hover:scale-105 ${tone.iconBox}`}
@@ -154,20 +154,20 @@ export function ExploreSectionCard({
 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              <h2 className="font-display text-[15px] font-bold tracking-tight text-zinc-950 sm:text-base dark:text-zinc-50">
+              <h2 className="break-words font-display text-[15px] font-bold tracking-tight text-zinc-950 sm:text-base dark:text-zinc-50">
                 {section.title}
               </h2>
               <span
-                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${tone.badge}`}
+                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${tone.badge}`}
               >
                 {dim.shortLabel}
               </span>
-              <span className="rounded-md bg-zinc-200/75 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+              <span className="shrink-0 rounded-md bg-zinc-200/75 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
                 {items.length}
               </span>
             </div>
             {section.description && (
-              <p className="mt-1 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+              <p className="mt-1 break-words text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
                 {section.description}
               </p>
             )}
@@ -228,9 +228,12 @@ export function ExploreSectionCard({
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.24, ease: EASE_PREMIUM }}
-            className="overflow-hidden"
+            className="w-full min-w-0 overflow-hidden"
           >
-            <div className="mt-4 grid gap-2.5 sm:grid-cols-2 sm:gap-3">
+            <div
+              data-testid="explore-items-grid"
+              className="mt-4 grid w-full min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3"
+            >
               {items.map((item) => {
                 const isSelected = selectedItemIds.has(item.id);
                 const itemCopyKey = `item-${item.id}`;
@@ -242,21 +245,21 @@ export function ExploreSectionCard({
                     key={item.id}
                     whileHover={{ y: -1.5 }}
                     transition={SPRING_SNAPPY}
-                    className={`group relative flex flex-col justify-between rounded-2xl p-3.5 transition-colors sm:p-4 ${
+                    className={`group relative flex w-full min-w-0 max-w-full flex-col justify-between overflow-hidden rounded-2xl p-3.5 transition-colors sm:p-4 ${
                       isSelected
                         ? 'bg-indigo-50/85 ring-1 ring-indigo-500/45 dark:bg-indigo-500/14 dark:ring-indigo-400/45'
                         : 'surface-control hover:ring-1 hover:ring-zinc-300/80 dark:hover:ring-zinc-700/80'
                     }`}
                   >
-                    <div>
+                    <div className="min-w-0">
                       {/* Top Meta Row: Lens Tag + Level Indicator + Multi-Select Pin */}
-                      <div className="mb-2.5 flex items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="inline-flex items-center rounded-lg bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-semibold text-zinc-700 sm:bg-zinc-100 dark:bg-zinc-900 dark:text-zinc-200">
+                      <div className="mb-2.5 flex min-w-0 items-center justify-between gap-2">
+                        <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
+                          <span className="inline-flex max-w-full items-center truncate rounded-lg bg-white px-2 py-0.5 text-[11px] font-semibold text-zinc-700 sm:bg-zinc-100 dark:bg-zinc-900 dark:text-zinc-200">
                             {item.lensTag}
                           </span>
                           <span
-                            className={`inline-flex items-center gap-1 text-[11px] font-medium ${lvlStyle.text}`}
+                            className={`inline-flex shrink-0 items-center gap-1 text-[11px] font-medium ${lvlStyle.text}`}
                           >
                             <span
                               aria-hidden="true"
@@ -285,7 +288,7 @@ export function ExploreSectionCard({
                           className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition-colors ${
                             isSelected
                               ? 'bg-indigo-600 text-white dark:bg-indigo-500'
-                              : 'bg-zinc-100/90 text-zinc-400 hover:bg-indigo-50 hover:text-indigo-600 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-indigo-500/15 dark:hover:text-indigo-300'
+                              : 'bg-white text-zinc-400 hover:bg-indigo-50 hover:text-indigo-600 sm:bg-zinc-100/90 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-indigo-500/15 dark:hover:text-indigo-300'
                           } ${focusRing}`}
                         >
                           {isSelected ? (
@@ -297,24 +300,24 @@ export function ExploreSectionCard({
                       </div>
 
                       {/* Title / Hook / Question */}
-                      <h3 className="text-[14px] font-semibold leading-snug tracking-[-0.01em] text-zinc-950 sm:text-[14.5px] dark:text-zinc-50">
+                      <h3 className="break-words text-[14px] font-semibold leading-snug tracking-[-0.01em] text-zinc-950 sm:text-[14.5px] dark:text-zinc-50">
                         {item.title}
                       </h3>
 
                       {/* Concise Curiosity / Learning Note */}
                       {item.summary && (
-                        <p className="mt-1.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+                        <p className="mt-1.5 break-words text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
                           {item.summary}
                         </p>
                       )}
 
                       {/* Quiz Topic Preview when distinct */}
                       {item.quizTopic && item.quizTopic !== item.title && (
-                        <div className="mt-2.5 flex items-center gap-1.5 rounded-xl bg-zinc-100/75 px-2.5 py-1.5 text-[11px] text-zinc-600 dark:bg-zinc-900/90 dark:text-zinc-400">
+                        <div className="mt-2.5 flex min-w-0 items-start gap-1.5 rounded-xl bg-white/85 px-2.5 py-1.5 text-[11px] leading-snug text-zinc-600 sm:bg-zinc-100/75 dark:bg-zinc-900/90 dark:text-zinc-400">
                           <span className="shrink-0 font-semibold text-zinc-500 dark:text-zinc-400">
                             Topik:
                           </span>
-                          <span className="truncate font-medium text-zinc-800 dark:text-zinc-200">
+                          <span className="min-w-0 flex-1 break-words line-clamp-2 font-medium text-zinc-800 dark:text-zinc-200">
                             {item.quizTopic}
                           </span>
                         </div>
@@ -322,16 +325,16 @@ export function ExploreSectionCard({
                     </div>
 
                     {/* Clean Tactile Action Footer */}
-                    <div className="mt-3.5 flex items-center gap-1.5 border-t border-zinc-200/60 pt-3 dark:border-zinc-800/70">
+                    <div className="mt-3.5 flex min-w-0 items-center gap-1.5 border-t border-zinc-200/60 pt-3 dark:border-zinc-800/70">
                       <motion.button
                         type="button"
                         whileHover={{ scale: 1.015 }}
                         whileTap={{ scale: 0.96 }}
                         transition={SPRING_MICRO}
                         onClick={() => onUseAsQuizTopic(item.quizTopic || item.title)}
-                        className={`group/cta inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-zinc-950 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-600 dark:bg-indigo-500 dark:hover:bg-indigo-400 ${focusRing}`}
+                        className={`group/cta inline-flex min-h-[36px] min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-zinc-950 px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-600 sm:px-3 dark:bg-indigo-500 dark:hover:bg-indigo-400 ${focusRing}`}
                       >
-                        <span>Jadikan Topik</span>
+                        <span className="truncate">Jadikan Topik</span>
                         <ArrowUpRight className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-hover/cta:-translate-y-0.5 group-hover/cta:translate-x-0.5" />
                       </motion.button>
 
@@ -348,10 +351,10 @@ export function ExploreSectionCard({
                         }
                         aria-label={`Salin "${item.title}"`}
                         title="Salin item ini"
-                        className={`inline-flex min-h-[36px] items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                        className={`inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-medium transition-colors ${
                           isCopied
                             ? 'bg-emerald-100/90 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200'
-                            : 'bg-zinc-100/90 text-zinc-700 hover:bg-zinc-200/80 hover:text-zinc-950 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-50'
+                            : 'bg-white text-zinc-700 hover:bg-zinc-200/80 hover:text-zinc-950 sm:bg-zinc-100/90 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-50'
                         } ${focusRing}`}
                       >
                         {isCopied ? (
@@ -375,7 +378,7 @@ export function ExploreSectionCard({
                         onClick={() => onDrillDown(item.quizTopic || item.title)}
                         aria-label={`Gali lebih dalam "${item.title}"`}
                         title="Eksplorasi item ini lebih dalam"
-                        className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-100/90 text-zinc-600 transition-colors hover:bg-indigo-50 hover:text-indigo-600 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-indigo-500/15 dark:hover:text-indigo-300 ${focusRing}`}
+                        className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-zinc-600 transition-colors hover:bg-indigo-50 hover:text-indigo-600 sm:bg-zinc-100/90 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-indigo-500/15 dark:hover:text-indigo-300 ${focusRing}`}
                       >
                         <Compass className="h-4 w-4" />
                       </motion.button>

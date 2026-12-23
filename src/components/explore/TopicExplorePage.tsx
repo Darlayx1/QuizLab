@@ -168,6 +168,7 @@ export function TopicExplorePage({
   );
   const [highlightedSectionId, setHighlightedSectionId] = useState<string | null>(null);
   const [showFloatingDock, setShowFloatingDock] = useState(false);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   // Drill-down breadcrumb trail
   const [trail, setTrail] = useState<string[]>(() => (result ? [result.query] : []));
@@ -183,6 +184,7 @@ export function TopicExplorePage({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const filterSearchRef = useRef<HTMLInputElement | null>(null);
+  const lastScrollYRef = useRef<number>(0);
   const copyTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
@@ -210,7 +212,19 @@ export function TopicExplorePage({
 
   useEffect(() => {
     const onScroll = () => {
-      setShowFloatingDock(window.scrollY > 360);
+      const y = window.scrollY;
+      const delta = y - lastScrollYRef.current;
+      lastScrollYRef.current = y;
+
+      if (y <= 320) {
+        setShowFloatingDock(false);
+      } else if (delta > 10) {
+        // Scrolling down to read: hide floating dock so cards stay 100% unobstructed
+        setShowFloatingDock(false);
+      } else if (delta < -10) {
+        // Scrolling up: reveal quick-action dock
+        setShowFloatingDock(true);
+      }
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
@@ -228,7 +242,8 @@ export function TopicExplorePage({
 
       if (e.key === '/' && !isTyping && result && !isExploring) {
         e.preventDefault();
-        filterSearchRef.current?.focus();
+        setMobileFiltersOpen(true);
+        window.requestAnimationFrame(() => filterSearchRef.current?.focus());
         return;
       }
 
@@ -761,7 +776,7 @@ export function TopicExplorePage({
       initial="initial"
       animate="animate"
       exit="exit"
-      className="mx-auto w-full max-w-6xl px-4 pb-28 pt-4 sm:px-6 sm:pt-6 lg:pb-16"
+      className="mx-auto w-full max-w-6xl overflow-x-clip px-4 pb-28 pt-4 sm:px-6 sm:pt-6 lg:pb-16"
     >
       {/* 1. Compact Top Navigation & Utility Bar */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 sm:mb-5">
@@ -1117,7 +1132,7 @@ export function TopicExplorePage({
               Klik untuk langsung memetakan
             </span>
           </div>
-          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             {EXPLORE_EXAMPLE_QUERIES.map((example, idx) => {
               const dim = EXPLORE_DIMENSIONS[idx % EXPLORE_DIMENSIONS.length];
               const DimIcon = DIMENSION_ICON_MAP[dim.id];
@@ -1142,7 +1157,7 @@ export function TopicExplorePage({
                       setActiveComposerPanel('engine');
                     }
                   }}
-                  className={`surface-card group flex items-center justify-between gap-3 p-4 text-left transition-colors hover:ring-1 hover:ring-indigo-500/30 ${focusRing}`}
+                  className={`surface-card group flex min-w-0 items-center justify-between gap-3 p-4 text-left transition-colors hover:ring-1 hover:ring-indigo-500/30 ${focusRing}`}
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <span
@@ -1182,7 +1197,7 @@ export function TopicExplorePage({
 
       {/* 6. Adaptive Multi-Device Results Workspace */}
       {!isExploring && result && (
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           {/* Drill-down Breadcrumb Trail */}
           {trail.length > 1 && (
             <nav
@@ -1215,11 +1230,11 @@ export function TopicExplorePage({
           )}
 
           {/* Overview Hero Telemetry Card */}
-          <div className="surface-card p-4 sm:p-5">
+          <div className="surface-card min-w-0 p-4 sm:p-5">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-display text-lg font-extrabold tracking-tight text-zinc-950 sm:text-xl dark:text-zinc-50">
+                  <h2 className="break-words font-display text-lg font-extrabold tracking-tight text-zinc-950 sm:text-xl dark:text-zinc-50">
                     {result.query}
                   </h2>
                   <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-inner)] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-zinc-600 dark:bg-zinc-950 dark:text-zinc-300">
@@ -1229,7 +1244,7 @@ export function TopicExplorePage({
                   </span>
                 </div>
                 {result.overview && (
-                  <p className="mt-2 max-w-3xl text-xs leading-relaxed text-zinc-600 sm:text-[13.5px] dark:text-zinc-300">
+                  <p className="mt-2 max-w-3xl break-words text-xs leading-relaxed text-zinc-600 sm:text-[13.5px] dark:text-zinc-300">
                     {result.overview}
                   </p>
                 )}
@@ -1280,164 +1295,226 @@ export function TopicExplorePage({
           <div
             className={
               device.showRightSidebar
-                ? 'grid grid-cols-[minmax(0,1fr)_288px] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_304px]'
-                : 'space-y-4'
+                ? 'grid min-w-0 grid-cols-[minmax(0,1fr)_288px] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_304px]'
+                : 'min-w-0 space-y-4'
             }
           >
             {/* Main Column */}
             <div className="min-w-0">
-              {/* Sticky Filter & Search Rail */}
-              <div className="sticky top-[56px] z-10 mb-3 space-y-2.5 border-b border-zinc-200/80 bg-white/92 py-3 backdrop-blur-xl sm:top-[64px] sm:mb-4 sm:rounded-2xl sm:border-0 sm:bg-[var(--bg-surface)]/92 sm:p-3.5 dark:border-zinc-800/80 dark:bg-zinc-950/92 dark:sm:bg-zinc-900/92">
-                {/* 6 Dimension Horizontal Pill Rail */}
-                <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                  <motion.button
-                    type="button"
-                    whileTap={{ scale: 0.95 }}
-                    transition={SPRING_MICRO}
-                    onClick={() => {
-                      setActiveDimension('all');
-                      setActiveLensTag('all');
-                    }}
-                    aria-pressed={activeDimension === 'all'}
-                    className={`relative isolate z-0 inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
-                      activeDimension === 'all'
-                        ? 'text-white'
-                        : 'surface-control text-zinc-700 hover:bg-zinc-200/80 dark:text-zinc-300 dark:hover:bg-zinc-800'
-                    } ${focusRing}`}
+              {/* In-Flow Filter & Search Panel (Non-Sticky to Keep Mobile & Desktop Viewports Unobstructed) */}
+              {(() => {
+                const activeExtraFilters =
+                  (filterSearch.trim() ? 1 : 0) +
+                  (activeLevel !== 'all' ? 1 : 0) +
+                  (activeLensTag !== 'all' ? 1 : 0);
+                const showAdvancedControls = !device.isMobile || mobileFiltersOpen;
+
+                return (
+                  <div
+                    data-testid="explore-filter-bar"
+                    className="mb-3 space-y-2.5 border-b border-zinc-200/80 pb-3 sm:mb-4 sm:rounded-2xl sm:border-0 sm:bg-[var(--bg-surface)] sm:p-3.5 dark:border-zinc-800/80"
                   >
-                    {activeDimension === 'all' && (
-                      <motion.span
-                        layoutId="explore-dim-pill"
-                        transition={SPRING_SNAPPY}
-                        className="absolute inset-0 -z-10 rounded-xl bg-zinc-950 dark:bg-indigo-500"
-                      />
-                    )}
-                    <span>Semua Dimensi</span>
-                    <span className="font-mono text-[11px] opacity-80">{totalItemsCount}</span>
-                  </motion.button>
+                    {/* Row 1: 6 Dimension Horizontal Pill Rail + Compact Mobile Filter Toggle */}
+                    <div className="flex min-w-0 items-center gap-2">
+                      <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-0.5">
+                        <motion.button
+                          type="button"
+                          whileTap={{ scale: 0.95 }}
+                          transition={SPRING_MICRO}
+                          onClick={() => {
+                            setActiveDimension('all');
+                            setActiveLensTag('all');
+                          }}
+                          aria-pressed={activeDimension === 'all'}
+                          className={`relative isolate z-0 inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
+                            activeDimension === 'all'
+                              ? 'text-white'
+                              : 'surface-control text-zinc-700 hover:bg-zinc-200/80 dark:text-zinc-300 dark:hover:bg-zinc-800'
+                          } ${focusRing}`}
+                        >
+                          {activeDimension === 'all' && (
+                            <motion.span
+                              layoutId="explore-dim-pill"
+                              transition={SPRING_SNAPPY}
+                              className="absolute inset-0 -z-10 rounded-xl bg-zinc-950 dark:bg-indigo-500"
+                            />
+                          )}
+                          <span>Semua Dimensi</span>
+                          <span className="font-mono text-[11px] opacity-80">{totalItemsCount}</span>
+                        </motion.button>
 
-                  {EXPLORE_DIMENSIONS.map((dim) => {
-                    const count = dimensionCounts[dim.id] ?? 0;
-                    if (count === 0) return null;
-                    const active = activeDimension === dim.id;
-                    return (
-                      <motion.button
-                        key={dim.id}
-                        type="button"
-                        whileTap={{ scale: 0.95 }}
-                        transition={SPRING_MICRO}
-                        onClick={() => {
-                          setActiveDimension(dim.id);
-                          setActiveLensTag('all');
-                        }}
-                        aria-pressed={active}
-                        className={`relative isolate z-0 inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
-                          active
-                            ? 'text-white'
-                            : 'surface-control text-zinc-700 hover:bg-zinc-200/80 dark:text-zinc-300 dark:hover:bg-zinc-800'
-                        } ${focusRing}`}
-                      >
-                        {active && (
-                          <motion.span
-                            layoutId="explore-dim-pill"
-                            transition={SPRING_SNAPPY}
-                            className="absolute inset-0 -z-10 rounded-xl bg-zinc-950 dark:bg-indigo-500"
-                          />
-                        )}
-                        <span>{dim.shortLabel}</span>
-                        <span className="font-mono text-[11px] opacity-75">{count}</span>
-                      </motion.button>
-                    );
-                  })}
-                </div>
+                        {EXPLORE_DIMENSIONS.map((dim) => {
+                          const count = dimensionCounts[dim.id] ?? 0;
+                          if (count === 0) return null;
+                          const active = activeDimension === dim.id;
+                          return (
+                            <motion.button
+                              key={dim.id}
+                              type="button"
+                              whileTap={{ scale: 0.95 }}
+                              transition={SPRING_MICRO}
+                              onClick={() => {
+                                setActiveDimension(dim.id);
+                                setActiveLensTag('all');
+                              }}
+                              aria-pressed={active}
+                              className={`relative isolate z-0 inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
+                                active
+                                  ? 'text-white'
+                                  : 'surface-control text-zinc-700 hover:bg-zinc-200/80 dark:text-zinc-300 dark:hover:bg-zinc-800'
+                              } ${focusRing}`}
+                            >
+                              {active && (
+                                <motion.span
+                                  layoutId="explore-dim-pill"
+                                  transition={SPRING_SNAPPY}
+                                  className="absolute inset-0 -z-10 rounded-xl bg-zinc-950 dark:bg-indigo-500"
+                                />
+                              )}
+                              <span>{dim.shortLabel}</span>
+                              <span className="font-mono text-[11px] opacity-75">{count}</span>
+                            </motion.button>
+                          );
+                        })}
+                      </div>
 
-                {/* Search + Level Filter + Expand/Collapse All */}
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="relative min-w-0 flex-1">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
-                    <input
-                      ref={filterSearchRef}
-                      type="text"
-                      value={filterSearch}
-                      onChange={(e) => setFilterSearch(e.target.value)}
-                      placeholder="Cari di dalam hasil eksplorasi... (tekan /)"
-                      aria-label="Cari di dalam hasil eksplorasi"
-                      className="surface-control h-9 w-full rounded-xl pl-8 pr-8 text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:text-zinc-100"
-                    />
-                    {filterSearch && (
-                      <button
-                        type="button"
-                        onClick={() => setFilterSearch('')}
-                        aria-label="Hapus filter pencarian"
-                        className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    )}
+                      {device.isMobile && (
+                        <motion.button
+                          type="button"
+                          whileTap={{ scale: 0.94 }}
+                          transition={SPRING_MICRO}
+                          onClick={() => setMobileFiltersOpen((prev) => !prev)}
+                          aria-expanded={mobileFiltersOpen}
+                          data-testid="explore-mobile-filter-toggle"
+                          className={`inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                            mobileFiltersOpen || activeExtraFilters > 0
+                              ? 'bg-indigo-600 text-white dark:bg-indigo-500'
+                              : 'surface-control text-zinc-700 dark:text-zinc-200'
+                          } ${focusRing}`}
+                        >
+                          <SlidersHorizontal className="h-3.5 w-3.5" />
+                          <span>Filter</span>
+                          {activeExtraFilters > 0 && (
+                            <span className="rounded-md bg-white/20 px-1 font-mono text-[10px]">
+                              {activeExtraFilters}
+                            </span>
+                          )}
+                        </motion.button>
+                      )}
+                    </div>
+
+                    {/* Row 2+: Search + Level + Lens (Always visible on sm+, collapsible on mobile) */}
+                    <AnimatePresence initial={false}>
+                      {showAdvancedControls && (
+                        <motion.div
+                          key="explore-advanced-filters"
+                          variants={COLLAPSE_VARIANTS}
+                          initial="initial"
+                          animate="animate"
+                          exit="exit"
+                          className="space-y-2.5 overflow-hidden"
+                        >
+                          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="relative min-w-0 flex-1">
+                              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+                              <input
+                                ref={filterSearchRef}
+                                type="text"
+                                value={filterSearch}
+                                onChange={(e) => setFilterSearch(e.target.value)}
+                                placeholder="Cari di dalam hasil eksplorasi..."
+                                aria-label="Cari di dalam hasil eksplorasi"
+                                className="surface-control h-9 w-full rounded-xl pl-8 pr-8 text-xs text-zinc-950 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:text-zinc-100"
+                              />
+                              {filterSearch && (
+                                <button
+                                  type="button"
+                                  onClick={() => setFilterSearch('')}
+                                  aria-label="Hapus filter pencarian"
+                                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <SegmentedControl
+                                options={LEVEL_FILTER_OPTIONS}
+                                value={activeLevel}
+                                onChange={setActiveLevel}
+                                layoutId="explore-level-pill"
+                                size="sm"
+                                ariaLabel="Filter level kedalaman"
+                              />
+
+                              {filteredSections.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={toggleAllVisibleSections}
+                                  aria-label={
+                                    allVisibleExpanded
+                                      ? 'Lipat semua kategori'
+                                      : 'Buka semua kategori'
+                                  }
+                                  title={
+                                    allVisibleExpanded
+                                      ? 'Lipat semua kategori'
+                                      : 'Buka semua kategori'
+                                  }
+                                  className={`surface-control inline-flex h-[34px] items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-zinc-600 transition-colors hover:bg-zinc-200/80 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800 ${focusRing}`}
+                                >
+                                  {allVisibleExpanded ? (
+                                    <ChevronsDownUp className="h-3.5 w-3.5" />
+                                  ) : (
+                                    <ChevronsUpDown className="h-3.5 w-3.5" />
+                                  )}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Dynamic Lens Tags Ribbon */}
+                          {availableLensTags.length > 0 && (
+                            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto border-t border-zinc-200/65 pt-2 dark:border-zinc-800/80">
+                              <span className="shrink-0 text-[11px] font-semibold text-zinc-400 dark:text-zinc-500">
+                                Lensa:
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setActiveLensTag('all')}
+                                className={`shrink-0 rounded-lg px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                                  activeLensTag === 'all'
+                                    ? 'bg-zinc-950 text-white dark:bg-zinc-100 dark:text-zinc-950'
+                                    : 'surface-control text-zinc-600 hover:bg-zinc-200/70 dark:text-zinc-300 dark:hover:bg-zinc-800'
+                                }`}
+                              >
+                                Semua
+                              </button>
+                              {availableLensTags.slice(0, 14).map(({ tag, count }) => (
+                                <button
+                                  key={tag}
+                                  type="button"
+                                  onClick={() =>
+                                    setActiveLensTag((prev) => (prev === tag ? 'all' : tag))
+                                  }
+                                  className={`shrink-0 whitespace-nowrap rounded-lg px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                                    activeLensTag === tag
+                                      ? 'bg-indigo-600 text-white dark:bg-indigo-500'
+                                      : 'surface-control text-zinc-600 hover:bg-zinc-200/70 dark:text-zinc-300 dark:hover:bg-zinc-800'
+                                  }`}
+                                >
+                                  {tag} <span className="opacity-65">({count})</span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
-
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <SegmentedControl
-                      options={LEVEL_FILTER_OPTIONS}
-                      value={activeLevel}
-                      onChange={setActiveLevel}
-                      layoutId="explore-level-pill"
-                      size="sm"
-                      ariaLabel="Filter level kedalaman"
-                    />
-
-                    {filteredSections.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={toggleAllVisibleSections}
-                        aria-label={allVisibleExpanded ? 'Lipat semua kategori' : 'Buka semua kategori'}
-                        title={allVisibleExpanded ? 'Lipat semua kategori' : 'Buka semua kategori'}
-                        className={`surface-control inline-flex h-[34px] items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-zinc-600 transition-colors hover:bg-zinc-200/80 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800 ${focusRing}`}
-                      >
-                        {allVisibleExpanded ? (
-                          <ChevronsDownUp className="h-3.5 w-3.5" />
-                        ) : (
-                          <ChevronsUpDown className="h-3.5 w-3.5" />
-                        )}
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Dynamic Lens Tags Ribbon */}
-                {availableLensTags.length > 0 && (
-                  <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto border-t border-zinc-200/65 pt-2 dark:border-zinc-800/80">
-                    <span className="shrink-0 text-[11px] font-semibold text-zinc-400 dark:text-zinc-500">
-                      Lensa:
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setActiveLensTag('all')}
-                      className={`shrink-0 rounded-lg px-2 py-0.5 text-[11px] font-semibold transition-colors ${
-                        activeLensTag === 'all'
-                          ? 'bg-zinc-950 text-white dark:bg-zinc-100 dark:text-zinc-950'
-                          : 'surface-control text-zinc-600 hover:bg-zinc-200/70 dark:text-zinc-300 dark:hover:bg-zinc-800'
-                      }`}
-                    >
-                      Semua
-                    </button>
-                    {availableLensTags.slice(0, 14).map(({ tag, count }) => (
-                      <button
-                        key={tag}
-                        type="button"
-                        onClick={() => setActiveLensTag((prev) => (prev === tag ? 'all' : tag))}
-                        className={`shrink-0 whitespace-nowrap rounded-lg px-2 py-0.5 text-[11px] font-medium transition-colors ${
-                          activeLensTag === tag
-                            ? 'bg-indigo-600 text-white dark:bg-indigo-500'
-                            : 'surface-control text-zinc-600 hover:bg-zinc-200/70 dark:text-zinc-300 dark:hover:bg-zinc-800'
-                        }`}
-                      >
-                        {tag} <span className="opacity-65">({count})</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+                );
+              })()}
 
               {/* Section Cards Stream */}
               {filteredSections.length === 0 ? (

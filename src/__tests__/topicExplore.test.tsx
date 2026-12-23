@@ -478,4 +478,59 @@ describe('Topic Exploration catalog, prompts, AI client, storage, and UI', () =>
       ).toBeInTheDocument();
     });
   });
+
+  it('keeps mobile explore filter bar non-sticky, collapsible, and cards strictly contained in grid-cols-1 without overflow', async () => {
+    Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 390 });
+    Object.defineProperty(window, 'innerHeight', { writable: true, configurable: true, value: 844 });
+    window.dispatchEvent(new Event('resize'));
+
+    mockFetchJson(mockApiExplorePayload);
+
+    render(
+      <TopicExplorePage
+        config={DEFAULT_QUIZ_CONFIG}
+        onConfigChange={vi.fn()}
+        apiBankSummary={readyBankSummary}
+        apiKeyExecutor={mockExecutor}
+        onOpenApiBank={vi.fn()}
+        onSelectTopic={vi.fn()}
+        onBack={vi.fn()}
+      />
+    );
+
+    const input = screen.getByLabelText('Topik untuk dieksplorasi');
+    fireEvent.change(input, { target: { value: 'Termodinamika' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Eksplorasi' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Hukum Kedua Termodinamika & Entropi')).toBeInTheDocument();
+    });
+
+    // Filter bar must NOT be sticky on mobile
+    const filterBar = screen.getByTestId('explore-filter-bar');
+    expect(filterBar.className).not.toMatch(/(^|\s)sticky(\s|$)/);
+
+    // Advanced controls start collapsed on mobile and toggle open on click
+    const mobileToggle = screen.getByTestId('explore-mobile-filter-toggle');
+    expect(mobileToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByLabelText('Cari di dalam hasil eksplorasi')).not.toBeInTheDocument();
+
+    fireEvent.click(mobileToggle);
+    expect(mobileToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByLabelText('Cari di dalam hasil eksplorasi')).toBeInTheDocument();
+
+    // Every items grid uses explicit grid-cols-1 + min-w-0 and cards enforce min-w-0 + overflow-hidden
+    const grids = screen.getAllByTestId('explore-items-grid');
+    expect(grids.length).toBeGreaterThan(0);
+    for (const grid of grids) {
+      expect(grid.className).toContain('grid-cols-1');
+      expect(grid.className).toContain('min-w-0');
+    }
+    const cards = document.querySelectorAll('article');
+    expect(cards.length).toBeGreaterThan(0);
+    cards.forEach((card) => {
+      expect(card.className).toContain('min-w-0');
+      expect(card.className).toContain('overflow-hidden');
+    });
+  });
 });
