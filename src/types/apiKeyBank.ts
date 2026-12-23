@@ -23,7 +23,7 @@ export type ApiKeyErrorKind =
   | 'bad_request'
   | 'unknown';
 
-export type ApiKeyOperationType = 'generate' | 'remedial' | 'evaluate' | 'evaluate_single';
+export type ApiKeyOperationType = 'generate' | 'remedial' | 'evaluate' | 'evaluate_single' | 'explore';
 
 export type ApiKeyBankTab = 'keys' | 'strategy' | 'security' | 'activity';
 

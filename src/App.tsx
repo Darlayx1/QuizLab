@@ -53,6 +53,7 @@ const loadQuizTakingPage = () => import('./components/quiz/QuizTakingPage');
 const loadResultPage = () => import('./components/results/ResultPage');
 const loadHistoryModal = () => import('./components/history/HistoryModal');
 const loadApiKeyBankPage = () => import('./components/apibank/ApiKeyBankPage');
+const loadTopicExplorePage = () => import('./components/explore/TopicExplorePage');
 
 const ConfigPage = lazy(() => loadConfigPage().then((m) => ({ default: m.ConfigPage })));
 const QuizTakingPage = lazy(() =>
@@ -62,6 +63,9 @@ const ResultPage = lazy(() => loadResultPage().then((m) => ({ default: m.ResultP
 const HistoryModal = lazy(() => loadHistoryModal().then((m) => ({ default: m.HistoryModal })));
 const ApiKeyBankPage = lazy(() =>
   loadApiKeyBankPage().then((m) => ({ default: m.ApiKeyBankPage }))
+);
+const TopicExplorePage = lazy(() =>
+  loadTopicExplorePage().then((m) => ({ default: m.TopicExplorePage }))
 );
 
 const STEP_RANK: Record<AppStep, number> = {
@@ -139,6 +143,8 @@ export default function App() {
 
   const [apiBankOpen, setApiBankOpen] = useState(false);
   const [apiBankInitialTab, setApiBankInitialTab] = useState<ApiKeyBankTab>('keys');
+  const [exploreOpen, setExploreOpen] = useState(false);
+  const exploreRetryRef = useRef<(() => void) | null>(null);
 
   const [quiz, setQuiz] = useState<GeneratedQuiz | null>(() => restored?.quiz ?? null);
   const [answers, setAnswers] = useState<UserAnswerMap>(() => restored?.answers ?? {});
@@ -730,6 +736,8 @@ export default function App() {
       void handleEvaluateSingleWithAi(current.questionId);
     } else if (current.context === 'remedial') {
       void handleGenerateRemedialAi();
+    } else if (current.context === 'explore') {
+      exploreRetryRef.current?.();
     }
   }, [
     aiError,
@@ -738,6 +746,32 @@ export default function App() {
     handleEvaluateSingleWithAi,
     handleGenerateRemedialAi,
   ]);
+
+  const handleOpenExplore = useCallback(() => {
+    setAiError(null);
+    setApiBankOpen(false);
+    setExploreOpen(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleSelectExploreTopic = useCallback(
+    (selectedTopic: string, optionalContext?: string) => {
+      setTopic(selectedTopic);
+      if (optionalContext && optionalContext.trim().length > 0) {
+        setMaterialContext((prev) =>
+          prev.trim().length > 0
+            ? `${prev.trim()}\n\n${optionalContext.trim()}`
+            : optionalContext.trim()
+        );
+      }
+      setAiError(null);
+      setExploreOpen(false);
+      setApiBankOpen(false);
+      setStep('intake');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    []
+  );
 
   const handleDismissAiError = useCallback(() => {
     setAiError(null);
@@ -836,8 +870,9 @@ export default function App() {
     [handleDrillWrong, step]
   );
 
-  const apiBankBackLabel =
-    step === 'config'
+  const apiBankBackLabel = exploreOpen
+    ? 'Kembali ke Eksplorasi Topik'
+    : step === 'config'
       ? 'Kembali ke Konfigurasi'
       : step === 'results'
         ? 'Kembali ke Hasil Kuis'
@@ -854,17 +889,20 @@ export default function App() {
           studyMode={config.studyMode}
           resultScoreTone={activeResultScoreTone}
           timerUrgency={takingTimerUrgency}
-          overlayView={apiBankOpen ? 'api-bank' : null}
+          overlayView={apiBankOpen ? 'api-bank' : exploreOpen ? 'explore' : null}
         />
 
         <AppHeader
           step={step}
           theme={theme}
           onToggleTheme={toggleTheme}
-          canNavigateBackToIntake={apiBankOpen || step === 'config' || step === 'results'}
+          canNavigateBackToIntake={
+            apiBankOpen || exploreOpen || step === 'config' || step === 'results'
+          }
           onLogoClick={() => {
             setAiError(null);
             setApiBankOpen(false);
+            setExploreOpen(false);
             setStep('intake');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
@@ -903,6 +941,24 @@ export default function App() {
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                   />
+                ) : exploreOpen ? (
+                  <TopicExplorePage
+                    key="view-topic-explore"
+                    initialQuery={topic}
+                    config={config}
+                    apiBankSummary={apiBank.summary}
+                    apiKeyExecutor={apiBank.executeWithBank}
+                    onOpenApiBank={() => handleOpenApiBank('keys')}
+                    onSelectTopic={handleSelectExploreTopic}
+                    onExploreError={(message, retryFn) => {
+                      exploreRetryRef.current = retryFn;
+                      setAiError({ context: 'explore', message });
+                    }}
+                    onBack={() => {
+                      setExploreOpen(false);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                  />
                 ) : (
                   <>
                     {step === 'intake' && (
@@ -920,6 +976,10 @@ export default function App() {
                         onAddFiles={handleAddFiles}
                         onRemoveMaterial={handleRemoveMaterial}
                         onClearMaterials={handleClearMaterials}
+                        onOpenExplore={handleOpenExplore}
+                        onPreloadExplore={() => {
+                          void loadTopicExplorePage();
+                        }}
                         onContinue={() => {
                           setAiError(null);
                           setStep('config');
@@ -1055,14 +1115,17 @@ export default function App() {
             onClose={() => setHistoryOpen(false)}
             onOpenResult={(entry) => {
               setApiBankOpen(false);
+              setExploreOpen(false);
               handleOpenHistoryResult(entry);
             }}
             onRetakeEntry={(entry) => {
               setApiBankOpen(false);
+              setExploreOpen(false);
               handleRetakeHistoryEntry(entry);
             }}
             onDrillWrongEntry={(entry) => {
               setApiBankOpen(false);
+              setExploreOpen(false);
               handleDrillWrongHistoryEntry(entry);
             }}
             onDeleteEntry={(id) => setHistoryEntries(deleteQuizHistoryEntry(id))}

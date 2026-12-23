@@ -7,6 +7,14 @@ import type {
   SelectedApiKeyContext,
 } from '../types/apiKeyBank';
 import type {
+  ExploreDepth,
+  ExploreDimensionId,
+  ExploreItemLevel,
+  ExploreResult,
+  ExploreSection,
+  ExploreTopicItem,
+} from '../types/explore';
+import type {
   AIModelId,
   CategorizationItem,
   EvaluationProgress,
@@ -15,6 +23,7 @@ import type {
   MatchingPair,
   QuestionEvaluation,
   QuizConfig,
+  QuizLanguage,
   QuizQuestion,
   QuizResult,
   ScaleUnitPosition,
@@ -40,10 +49,12 @@ import {
   type GeminiUploadedFileRef,
 } from './geminiFiles';
 import {
+  buildAspectExpansionPrompts,
   buildEvaluationPrompts,
   buildQuizGenerationPrompts,
   buildRemedialQuizPrompts,
   buildSingleQuestionEvaluationPrompt,
+  buildTopicExplorationPrompts,
 } from './promptBuilder';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
@@ -1435,4 +1446,214 @@ export async function evaluateSingleOpenAnswerWithAI(params: {
     status,
     feedback: String(first.feedback ?? '').trim(),
   };
+}
+
+interface RawExploreItem {
+  title?: string;
+  quizTopic?: string;
+  summary?: string;
+  lensTag?: string;
+  level?: string;
+}
+
+interface RawExploreSection {
+  aspectId?: string;
+  dimensionId?: string;
+  title?: string;
+  description?: string;
+  items?: RawExploreItem[];
+}
+
+const VALID_EXPLORE_DIMENSIONS: ReadonlySet<ExploreDimensionId> = new Set([
+  'structure',
+  'inquiry',
+  'mechanism',
+  'context',
+  'intuition',
+  'action',
+]);
+
+function normalizeExploreDimension(raw?: string): ExploreDimensionId {
+  if (raw && VALID_EXPLORE_DIMENSIONS.has(raw as ExploreDimensionId)) {
+    return raw as ExploreDimensionId;
+  }
+  return 'structure';
+}
+
+function normalizeExploreLevel(raw?: string): ExploreItemLevel {
+  if (raw === 'basic' || raw === 'intermediate' || raw === 'advanced') {
+    return raw;
+  }
+  return 'intermediate';
+}
+
+function normalizeExploreSection(
+  raw: RawExploreSection,
+  sectionIndex: number,
+  seedTs: number
+): ExploreSection | null {
+  const rawItems = Array.isArray(raw.items) ? raw.items : [];
+  const items: ExploreTopicItem[] = [];
+
+  rawItems.forEach((item, idx) => {
+    const title = String(item?.title ?? '').trim();
+    const quizTopic = String(item?.quizTopic ?? '').trim() || title;
+    const summary = String(item?.summary ?? '').trim();
+    const lensTag = String(item?.lensTag ?? '').trim() || 'Eksplorasi';
+    if (!title) return;
+    items.push({
+      id: `exp-item-${seedTs}-${sectionIndex}-${idx}`,
+      title,
+      quizTopic,
+      summary,
+      lensTag,
+      level: normalizeExploreLevel(item?.level),
+    });
+  });
+
+  if (items.length === 0) return null;
+
+  const aspectId = String(raw.aspectId ?? `custom_${sectionIndex}`).trim() || `custom_${sectionIndex}`;
+  const title = String(raw.title ?? '').trim() || `Aspek ${sectionIndex + 1}`;
+  const description = String(raw.description ?? '').trim();
+
+  return {
+    id: `exp-sec-${seedTs}-${sectionIndex}-${aspectId}`,
+    aspectId,
+    dimensionId: normalizeExploreDimension(raw.dimensionId),
+    title,
+    description,
+    items,
+  };
+}
+
+export async function exploreTopicsWithAI(params: {
+  query: string;
+  language: QuizLanguage;
+  depth: ExploreDepth;
+  focusDimensions?: ExploreDimensionId[];
+  excludeTitles?: string[];
+  config: QuizConfig;
+  apiKeyExecutor?: ApiKeyExecutor;
+  signal?: AbortSignal;
+}): Promise<ExploreResult> {
+  const {
+    query,
+    language,
+    depth,
+    focusDimensions,
+    excludeTitles,
+    config,
+    apiKeyExecutor,
+    signal,
+  } = params;
+
+  const trimmedQuery = query.trim();
+  if (!trimmedQuery) {
+    throw new Error('Masukkan topik yang ingin dieksplorasi terlebih dahulu.');
+  }
+
+  const { systemInstruction, userPrompt, responseSchema } = buildTopicExplorationPrompts({
+    query: trimmedQuery,
+    language,
+    depth,
+    focusDimensions,
+    excludeTitles,
+  });
+
+  const rawJsonText = await runWithOptionalExecutor({
+    apiKeyExecutor,
+    fallbackApiKey: config.apiKey,
+    model: config.model,
+    operation: 'explore',
+    signal,
+    task: (ctx) =>
+      callGeminiGenerateContent({
+        apiKey: ctx.apiKey,
+        model: config.model,
+        effort: depth === 'comprehensive' ? 'medium' : 'low',
+        systemInstruction,
+        parts: [{ text: userPrompt }],
+        responseSchema,
+        signal,
+      }),
+  });
+
+  const parsed = parseJsonSafely<{
+    overview?: string;
+    sections?: RawExploreSection[];
+  }>(rawJsonText);
+
+  const now = Date.now();
+  const sections: ExploreSection[] = [];
+  (Array.isArray(parsed.sections) ? parsed.sections : []).forEach((rawSec, idx) => {
+    const normalized = normalizeExploreSection(rawSec, idx, now);
+    if (normalized) sections.push(normalized);
+  });
+
+  if (sections.length === 0) {
+    throw new Error('AI tidak mengembalikan daftar eksplorasi yang valid. Silakan coba lagi.');
+  }
+
+  return {
+    id: `explore-${now}`,
+    query: trimmedQuery,
+    overview: String(parsed.overview ?? '').trim(),
+    language,
+    depth,
+    sections,
+    createdAt: now,
+  };
+}
+
+export async function expandExploreAspectWithAI(params: {
+  query: string;
+  aspectId: string;
+  language: QuizLanguage;
+  existingTitles?: string[];
+  config: QuizConfig;
+  apiKeyExecutor?: ApiKeyExecutor;
+  signal?: AbortSignal;
+}): Promise<ExploreSection> {
+  const { query, aspectId, language, existingTitles, config, apiKeyExecutor, signal } = params;
+
+  const { systemInstruction, userPrompt, responseSchema } = buildAspectExpansionPrompts({
+    query: query.trim(),
+    aspectId,
+    language,
+    existingTitles,
+  });
+
+  const rawJsonText = await runWithOptionalExecutor({
+    apiKeyExecutor,
+    fallbackApiKey: config.apiKey,
+    model: config.model,
+    operation: 'explore',
+    signal,
+    task: (ctx) =>
+      callGeminiGenerateContent({
+        apiKey: ctx.apiKey,
+        model: config.model,
+        effort: 'low',
+        systemInstruction,
+        parts: [{ text: userPrompt }],
+        responseSchema,
+        signal,
+      }),
+  });
+
+  const parsed = parseJsonSafely<{
+    section?: RawExploreSection;
+  }>(rawJsonText);
+
+  const now = Date.now();
+  const normalized = parsed.section
+    ? normalizeExploreSection({ ...parsed.section, aspectId }, 0, now)
+    : null;
+
+  if (!normalized) {
+    throw new Error('AI tidak mengembalikan aspek tambahan yang valid. Silakan coba lagi.');
+  }
+
+  return normalized;
 }

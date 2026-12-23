@@ -4,6 +4,7 @@ import {
   ArrowRight,
   BookText,
   CheckCircle2,
+  Compass,
   Loader2,
   Paperclip,
   UploadCloud,
@@ -46,6 +47,8 @@ interface IntakePageProps {
   onAddFiles: (files: File[]) => void;
   onRemoveMaterial: (id: string) => void;
   onClearMaterials?: () => void;
+  onOpenExplore?: () => void;
+  onPreloadExplore?: () => void;
   onContinue: () => void;
 }
 
@@ -59,6 +62,8 @@ export function IntakePage({
   materials,
   onAddFiles,
   onRemoveMaterial,
+  onOpenExplore,
+  onPreloadExplore,
   onContinue,
 }: IntakePageProps) {
   const [subView, setSubView] = useState<'composer' | 'context'>('composer');
@@ -593,6 +598,35 @@ export function IntakePage({
                 ) : null}
               </AnimatePresence>
             </div>
+            {/* Bottom Topic Exploration Entry Point */}
+            {onOpenExplore && (
+              <motion.div variants={STAGGER_ITEM} className="mt-5 flex justify-center">
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.96 }}
+                  transition={SPRING_SNAPPY}
+                  onClick={onOpenExplore}
+                  onMouseEnter={onPreloadExplore}
+                  onFocus={onPreloadExplore}
+                  data-testid="open-topic-explore-btn"
+                  className="group inline-flex items-center gap-2.5 rounded-2xl border border-zinc-200/80 bg-[var(--bg-surface)] px-4 py-2.5 text-left transition-colors hover:border-indigo-300 hover:bg-indigo-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-zinc-800/80 dark:hover:border-indigo-500/45 dark:hover:bg-indigo-500/12"
+                >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 transition-transform duration-200 group-hover:rotate-12 dark:bg-indigo-500/15 dark:text-indigo-300">
+                    <Compass className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                      Eksplorasi Topik
+                    </span>
+                    <span className="block text-[11px] text-zinc-500 dark:text-zinc-400">
+                      Gali sub-topik, pemantik, pertanyaan &amp; sudut pandang baru
+                    </span>
+                  </span>
+                  <ArrowRight className="ml-0.5 h-3.5 w-3.5 shrink-0 text-zinc-400 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-indigo-600 dark:group-hover:text-indigo-300" />
+                </motion.button>
+              </motion.div>
+            )}
           </motion.div>
 
           {/* Universal Attachment Viewer Modal */}

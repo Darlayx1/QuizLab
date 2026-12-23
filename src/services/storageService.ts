@@ -1,3 +1,4 @@
+import type { ExploreHistoryEntry, ExploreResult } from '../types/explore';
 import type {
   GeneratedQuiz,
   PersistedSessionState,
@@ -10,9 +11,11 @@ import type {
 const SESSION_STORAGE_KEY = 'quizlab_active_session_v1';
 const CONFIG_PREFS_KEY = 'quizlab_config_prefs_v1';
 const HISTORY_STORAGE_KEY = 'quizlab_quiz_history_v1';
+const EXPLORE_HISTORY_STORAGE_KEY = 'quizlab_explore_history_v1';
 
 const SESSION_VERSION = 1;
 const MAX_HISTORY_ENTRIES = 30;
+const MAX_EXPLORE_HISTORY_ENTRIES = 12;
 
 export type SavedConfigPrefs = Omit<QuizConfig, 'apiKey'>;
 
@@ -175,5 +178,62 @@ export function deleteQuizHistoryEntry(id: string): QuizHistoryEntry[] {
 
 export function clearAllQuizHistory(): QuizHistoryEntry[] {
   persistHistory([]);
+  return [];
+}
+
+function persistExploreHistory(entries: ExploreHistoryEntry[]): void {
+  try {
+    localStorage.setItem(
+      EXPLORE_HISTORY_STORAGE_KEY,
+      JSON.stringify(entries.slice(0, MAX_EXPLORE_HISTORY_ENTRIES))
+    );
+  } catch {
+    try {
+      localStorage.setItem(EXPLORE_HISTORY_STORAGE_KEY, JSON.stringify(entries.slice(0, 5)));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+}
+
+export function loadExploreHistory(): ExploreHistoryEntry[] {
+  try {
+    const raw = localStorage.getItem(EXPLORE_HISTORY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as ExploreHistoryEntry[];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.sort((a, b) => b.createdAt - a.createdAt);
+  } catch {
+    return [];
+  }
+}
+
+export function saveExploreResultToHistory(result: ExploreResult): ExploreHistoryEntry[] {
+  const existing = loadExploreHistory();
+  const itemCount = result.sections.reduce((acc, sec) => acc + sec.items.length, 0);
+  const entry: ExploreHistoryEntry = {
+    id: result.id,
+    query: result.query,
+    language: result.language,
+    depth: result.depth,
+    sectionCount: result.sections.length,
+    itemCount,
+    createdAt: result.createdAt,
+    result,
+  };
+  const filtered = existing.filter((item) => item.id !== result.id);
+  const next = [entry, ...filtered].slice(0, MAX_EXPLORE_HISTORY_ENTRIES);
+  persistExploreHistory(next);
+  return next;
+}
+
+export function deleteExploreHistoryEntry(id: string): ExploreHistoryEntry[] {
+  const next = loadExploreHistory().filter((item) => item.id !== id);
+  persistExploreHistory(next);
+  return next;
+}
+
+export function clearExploreHistory(): ExploreHistoryEntry[] {
+  persistExploreHistory([]);
   return [];
 }

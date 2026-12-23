@@ -18,7 +18,7 @@ import {
 } from '../../constants/motion';
 import { AnimatedPulseDot } from './AnimatedIcons';
 
-export type AiErrorContext = 'generate' | 'evaluate' | 'evaluate_single' | 'remedial';
+export type AiErrorContext = 'generate' | 'evaluate' | 'evaluate_single' | 'remedial' | 'explore';
 
 export interface AiErrorInfo {
   context: AiErrorContext;
@@ -57,6 +57,12 @@ function getContextMeta(context: AiErrorContext) {
       return {
         title: 'Gagal Membuat Kuis Remedial',
         subtitle: 'Hasil kuis Anda sebelumnya tetap aman tersimpan.',
+        backLabel: 'Kembali',
+      };
+    case 'explore':
+      return {
+        title: 'Gagal Mengeksplorasi Topik dengan AI',
+        subtitle: 'Input dan hasil eksplorasi sebelumnya tetap aman.',
         backLabel: 'Kembali',
       };
   }

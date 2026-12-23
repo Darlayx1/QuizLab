@@ -1,7 +1,10 @@
 import { getDifficultyProfile } from '../constants/difficulty';
+import { EXPLORE_ASPECTS, EXPLORE_DIMENSIONS } from '../constants/exploreAspects';
+import type { ExploreDepth, ExploreDimensionId } from '../types/explore';
 import type {
   GeneratedQuiz,
   QuizConfig,
+  QuizLanguage,
   QuizQuestion,
   QuizResult,
   QuizType,
@@ -585,4 +588,186 @@ export function buildSingleQuestionEvaluationPrompt(
     questions: [question],
   };
   return buildEvaluationPrompts(miniQuiz, { [question.id]: userAnswer }, config);
+}
+
+export interface BuiltExplorationPrompt {
+  systemInstruction: string;
+  userPrompt: string;
+  responseSchema: Record<string, unknown>;
+}
+
+const EXPLORE_SECTION_ITEM_SCHEMA: Record<string, unknown> = {
+  type: 'OBJECT',
+  properties: {
+    title: { type: 'STRING' },
+    quizTopic: { type: 'STRING' },
+    summary: { type: 'STRING' },
+    lensTag: { type: 'STRING' },
+    level: {
+      type: 'STRING',
+      enum: ['basic', 'intermediate', 'advanced'],
+    },
+  },
+  required: ['title', 'quizTopic', 'summary', 'lensTag', 'level'],
+};
+
+const EXPLORE_SECTION_SCHEMA: Record<string, unknown> = {
+  type: 'OBJECT',
+  properties: {
+    aspectId: { type: 'STRING' },
+    dimensionId: {
+      type: 'STRING',
+      enum: ['structure', 'inquiry', 'mechanism', 'context', 'intuition', 'action'],
+    },
+    title: { type: 'STRING' },
+    description: { type: 'STRING' },
+    items: {
+      type: 'ARRAY',
+      items: EXPLORE_SECTION_ITEM_SCHEMA,
+    },
+  },
+  required: ['aspectId', 'dimensionId', 'title', 'description', 'items'],
+};
+
+/**
+ * Builds structured prompts for comprehensive multi-dimensional topic exploration.
+ */
+export function buildTopicExplorationPrompts(params: {
+  query: string;
+  language: QuizLanguage;
+  depth: ExploreDepth;
+  focusDimensions?: ExploreDimensionId[];
+  excludeTitles?: string[];
+}): BuiltExplorationPrompt {
+  const { query, language, depth, focusDimensions, excludeTitles } = params;
+  const langLabel = language === 'en' ? 'English' : 'Indonesian (Bahasa Indonesia)';
+  const targetSections = depth === 'comprehensive' ? '11 to 14' : '8 to 10';
+  const itemsPerSection = depth === 'comprehensive' ? '4 to 6' : '3 to 5';
+
+  const aspectCatalogText = EXPLORE_ASPECTS.map(
+    (a) => `- aspectId: "${a.id}" | dimensionId: "${a.dimensionId}" | ${a.label}${a.isCore ? ' [CORE]' : ''}: ${a.description}`
+  ).join('\n');
+
+  const dimensionCatalogText = EXPLORE_DIMENSIONS.map(
+    (d) => `- "${d.id}": ${d.label} (${d.description})`
+  ).join('\n');
+
+  const systemInstruction = [
+    'You are QuizLab Topic Explorer, an expert polymath, curriculum designer, and curiosity catalyst.',
+    `Write ALL output strictly in ${langLabel}.`,
+    'Your mission is to transform any user topic into a rich, varied, curiosity-sparking, active-learning exploration map.',
+    '',
+    'CRITICAL QUALITY & VARIETY RULES:',
+    `1. Produce ${targetSections} distinct exploration sections spanning across ALL 6 dimensions (unless specific focus dimensions are requested).`,
+    '2. ALWAYS include the 5 [CORE] aspects (`subtopics`, `curiosity_hooks`, `basic_questions`, `guided_questions`, `critical_questions`) AND dynamically choose the most compelling, diverse adaptive aspects from the catalog below that best fit this specific topic.',
+    `3. Vary the number of items naturally per section (${itemsPerSection} items) so the list feels organic and substantive—never repetitive or formulaic.`,
+    '4. EVERY SINGLE ITEM in EVERY section MUST be directly usable as a standalone quiz topic:',
+    '   - `title`: Engaging display text (can be a sharp sub-topic, curiosity hook, question, paradox, myth, analogy, case study, or mini-challenge).',
+    '   - `quizTopic`: Clean, concise, self-contained topic string (4–14 words) suitable to feed directly into QuizLab quiz generator.',
+    '   - `summary`: 1–2 crisp sentences explaining why it matters, the curiosity angle, or what active insight the learner gains.',
+    '   - `lensTag`: Varied, expressive 1–2 word lens tag (e.g., Fondasi, Mekanisme, Paradoks, Miskonsepsi, Kritis, Studi Kasus, Lintas Disiplin, Analogi, Historis, Kuantitatif, Etika, Eksperimen, Masa Depan, Komparatif, Filosofis). Vary lens tags across items!',
+    '   - `level`: Calibrated conceptual depth (`basic`, `intermediate`, or `advanced`). Mix levels naturally.',
+    '5. Zero fluff, zero duplicate ideas across sections. Make every item spark genuine curiosity ("I want to know more about this!").',
+    '',
+    'DIMENSIONS:',
+    dimensionCatalogText,
+    '',
+    'AVAILABLE ASPECT CATALOG:',
+    aspectCatalogText,
+  ].join('\n');
+
+  const userLines: string[] = [
+    `Topic to explore: "${query.trim()}"`,
+    `Exploration depth: ${depth === 'comprehensive' ? 'COMPREHENSIVE FULL MAP' : 'STANDARD BALANCED MAP'}.`,
+  ];
+
+  if (focusDimensions && focusDimensions.length > 0) {
+    userLines.push(
+      `User requested extra emphasis on these dimensions: ${focusDimensions.join(', ')}. Include core aspects plus rich adaptive aspects from these focused dimensions.`
+    );
+  }
+
+  if (excludeTitles && excludeTitles.length > 0) {
+    userLines.push(
+      `Generate FRESH, DIFFERENT angles and items. Avoid repeating these previously shown titles:\n${excludeTitles
+        .slice(0, 40)
+        .map((t) => `- ${t}`)
+        .join('\n')}`
+    );
+  }
+
+  userLines.push(
+    'Return valid JSON matching the exact schema with `overview` (2–3 inspiring sentences framing the big picture of the topic) and `sections`.'
+  );
+
+  const responseSchema: Record<string, unknown> = {
+    type: 'OBJECT',
+    properties: {
+      overview: { type: 'STRING' },
+      sections: {
+        type: 'ARRAY',
+        items: EXPLORE_SECTION_SCHEMA,
+      },
+    },
+    required: ['overview', 'sections'],
+  };
+
+  return {
+    systemInstruction,
+    userPrompt: userLines.join('\n\n'),
+    responseSchema,
+  };
+}
+
+/**
+ * Builds structured prompts to expand a single on-demand aspect for an existing topic exploration.
+ */
+export function buildAspectExpansionPrompts(params: {
+  query: string;
+  aspectId: string;
+  language: QuizLanguage;
+  existingTitles?: string[];
+}): BuiltExplorationPrompt {
+  const { query, aspectId, language, existingTitles } = params;
+  const langLabel = language === 'en' ? 'English' : 'Indonesian (Bahasa Indonesia)';
+  const aspect = EXPLORE_ASPECTS.find((a) => a.id === aspectId);
+
+  const systemInstruction = [
+    'You are QuizLab Topic Explorer expanding a specific exploration aspect on demand.',
+    `Write ALL output strictly in ${langLabel}.`,
+    'Generate 4 to 6 deeply insightful, varied, curiosity-provoking items for the requested aspect.',
+    'Every item MUST include a clean standalone `quizTopic`, engaging `title`, concise `summary`, varied `lensTag`, and calibrated `level`.',
+  ].join('\n');
+
+  const userLines: string[] = [
+    `Main topic: "${query.trim()}"`,
+    aspect
+      ? `Target aspect: aspectId="${aspect.id}", dimensionId="${aspect.dimensionId}", label="${aspect.label}" — ${aspect.description}`
+      : `Target aspectId: "${aspectId}"`,
+  ];
+
+  if (existingTitles && existingTitles.length > 0) {
+    userLines.push(
+      `Do NOT repeat these existing items:\n${existingTitles
+        .slice(0, 30)
+        .map((t) => `- ${t}`)
+        .join('\n')}`
+    );
+  }
+
+  userLines.push('Return valid JSON matching the schema with a single `section` object.');
+
+  const responseSchema: Record<string, unknown> = {
+    type: 'OBJECT',
+    properties: {
+      section: EXPLORE_SECTION_SCHEMA,
+    },
+    required: ['section'],
+  };
+
+  return {
+    systemInstruction,
+    userPrompt: userLines.join('\n\n'),
+    responseSchema,
+  };
 }

@@ -11,7 +11,7 @@ interface AmbientCanvasProps {
   studyMode: StudyMode;
   resultScoreTone?: ScoreTone | null;
   timerUrgency?: 'normal' | 'warning' | 'critical';
-  overlayView?: 'api-bank' | null;
+  overlayView?: 'api-bank' | 'explore' | null;
 }
 
 interface AmbientPalette {
@@ -28,6 +28,13 @@ function resolvePalette({
   resultScoreTone,
   overlayView,
 }: AmbientCanvasProps): AmbientPalette {
+  if (overlayView === 'explore') {
+    return {
+      primary: 'bg-violet-400/[0.09] dark:bg-violet-500/[0.15]',
+      secondary: 'bg-indigo-400/[0.08] dark:bg-indigo-500/[0.14]',
+      accent: 'bg-sky-300/[0.07] dark:bg-sky-500/[0.11]',
+    };
+  }
   if (overlayView === 'api-bank') {
     return {
       primary: 'bg-indigo-400/[0.08] dark:bg-indigo-500/[0.15]',
