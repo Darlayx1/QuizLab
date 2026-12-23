@@ -16,6 +16,7 @@ interface AppHeaderProps {
   onPreloadHistory?: () => void;
   apiBankSummary?: ApiKeyBankSummary;
   apiBankOpen?: boolean;
+  exploreOpen?: boolean;
   onOpenApiBank?: () => void;
   onPreloadApiBank?: () => void;
   /** Callback ref hosting the mobile/tablet quiz timer portal during active quiz taking */
@@ -33,6 +34,7 @@ export function AppHeader({
   onPreloadHistory,
   apiBankSummary,
   apiBankOpen = false,
+  exploreOpen = false,
   onOpenApiBank,
   onPreloadApiBank,
   timerSlotRef,
@@ -40,7 +42,8 @@ export function AppHeader({
   const isBusy = step === 'generating' || step === 'evaluating';
   const canOpenHistory = !isBusy && step !== 'taking' && step !== 'ready' && Boolean(onOpenHistory);
   const canOpenApiBank = !isBusy && step !== 'taking' && step !== 'ready' && Boolean(onOpenApiBank);
-  const showReadingProgress = !apiBankOpen && (step === 'config' || step === 'results');
+  const showReadingProgress =
+    !apiBankOpen && (exploreOpen || step === 'config' || step === 'results');
 
   const { scrollY, scrollYProgress } = useScroll();
   const hairlineOpacity = useTransform(scrollY, [0, 28], [0, 1]);

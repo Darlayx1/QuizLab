@@ -908,6 +908,7 @@ export default function App() {
           }}
           apiBankSummary={apiBank.summary}
           apiBankOpen={apiBankOpen}
+          exploreOpen={exploreOpen}
           onOpenApiBank={() => {
             setAiError(null);
             setApiBankInitialTab('keys');
@@ -946,6 +947,7 @@ export default function App() {
                     key="view-topic-explore"
                     initialQuery={topic}
                     config={config}
+                    onConfigChange={handleConfigChange}
                     apiBankSummary={apiBank.summary}
                     apiKeyExecutor={apiBank.executeWithBank}
                     onOpenApiBank={() => handleOpenApiBank('keys')}

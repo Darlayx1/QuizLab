@@ -283,9 +283,31 @@ describe('Topic Exploration catalog, prompts, AI client, storage, and UI', () =>
     expect(clearExploreHistory()).toHaveLength(0);
   });
 
-  it('renders Eksplorasi Topik access button at the bottom of IntakePage and fires onOpenExplore', () => {
+  it('propagates selected AI model (Gemini 4 Hydrogen) and Effort AI (high) to Gemini API request', async () => {
+    const fetchSpy = mockFetchJson(mockApiExplorePayload);
+
+    await exploreTopicsWithAI({
+      query: 'Termodinamika',
+      language: 'id',
+      depth: 'standard',
+      config: {
+        ...DEFAULT_QUIZ_CONFIG,
+        model: 'gemini-4-hydrogen',
+        effort: 'high',
+      },
+      apiKeyExecutor: mockExecutor,
+    });
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchSpy.mock.calls[0];
+    expect(String(url)).toContain('gemini-4-hydrogen:generateContent');
+    const parsedBody = JSON.parse(String(init?.body ?? '{}'));
+    expect(parsedBody.generationConfig.thinkingConfig.thinkingLevel).toBe('HIGH');
+  });
+
+  it('renders subtle dynamic Eksplorasi Topik trigger at bottom of IntakePage and adapts when topic is entered', () => {
     const onOpenExplore = vi.fn();
-    render(
+    const { rerender } = render(
       <IntakePage
         topic=""
         onTopicChange={vi.fn()}
@@ -305,9 +327,61 @@ describe('Topic Exploration catalog, prompts, AI client, storage, and UI', () =>
     expect(exploreBtn).toHaveTextContent('Eksplorasi Topik');
     fireEvent.click(exploreBtn);
     expect(onOpenExplore).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <IntakePage
+        topic="Termodinamika"
+        onTopicChange={vi.fn()}
+        materialContext=""
+        onMaterialContextChange={vi.fn()}
+        sourceStrictness="prioritized"
+        onSourceStrictnessChange={vi.fn()}
+        materials={[]}
+        onAddFiles={vi.fn()}
+        onRemoveMaterial={vi.fn()}
+        onOpenExplore={onOpenExplore}
+        onContinue={vi.fn()}
+      />
+    );
+
+    expect(screen.getByTestId('open-topic-explore-btn')).toHaveTextContent('Eksplorasi topik ini');
+  });
+
+  it('allows switching AI model (Gemini 4 Helium / Hydrogen) and Effort AI inside TopicExplorePage', () => {
+    const onConfigChange = vi.fn();
+    render(
+      <TopicExplorePage
+        config={DEFAULT_QUIZ_CONFIG}
+        onConfigChange={onConfigChange}
+        apiBankSummary={readyBankSummary}
+        apiKeyExecutor={mockExecutor}
+        onOpenApiBank={vi.fn()}
+        onSelectTopic={vi.fn()}
+        onBack={vi.fn()}
+      />
+    );
+
+    const engineToggle = screen.getByTestId('explore-ai-engine-toggle');
+    expect(engineToggle).toHaveTextContent('Gemini 4 Helium · Medium');
+
+    fireEvent.click(engineToggle);
+
+    // Switch to Gemini 4 Hydrogen
+    const hydrogenRadio = screen.getByRole('radio', { name: /Gemini 4 Hydrogen/i });
+    fireEvent.click(hydrogenRadio);
+    expect(onConfigChange).toHaveBeenCalledWith({ model: 'gemini-4-hydrogen' });
+
+    // Switch Effort AI to Extra (xhigh)
+    const extraRadio = screen.getByRole('radio', { name: 'Extra' });
+    fireEvent.click(extraRadio);
+    expect(onConfigChange).toHaveBeenCalledWith({ effort: 'xhigh' });
   });
 
   it('explores a topic in TopicExplorePage, supports topic selection, multi-select, copy, and on-demand expansion', async () => {
+    Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 1280 });
+    Object.defineProperty(window, 'innerHeight', { writable: true, configurable: true, value: 800 });
+    window.dispatchEvent(new Event('resize'));
+
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
@@ -320,6 +394,7 @@ describe('Topic Exploration catalog, prompts, AI client, storage, and UI', () =>
     render(
       <TopicExplorePage
         config={DEFAULT_QUIZ_CONFIG}
+        onConfigChange={vi.fn()}
         apiBankSummary={readyBankSummary}
         apiKeyExecutor={mockExecutor}
         onOpenApiBank={vi.fn()}
@@ -336,10 +411,10 @@ describe('Topic Exploration catalog, prompts, AI client, storage, and UI', () =>
       expect(screen.getByText('Hukum Kedua Termodinamika & Entropi')).toBeInTheDocument();
     });
 
-    // Verify all categories and lens tags rendered
-    expect(screen.getByText('Pemantik Rasa Ingin Tahu')).toBeInTheDocument();
-    expect(screen.getByText('Pertanyaan Kritis & Evaluatif')).toBeInTheDocument();
-    expect(screen.getByText('Mitos, Miskonsepsi & Jebakan Umum')).toBeInTheDocument();
+    // Verify categories and desktop sidebar category map rendered
+    expect(screen.getAllByText('Pemantik Rasa Ingin Tahu').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Pertanyaan Kritis & Evaluatif').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Mitos, Miskonsepsi & Jebakan Umum').length).toBeGreaterThanOrEqual(1);
 
     // Test copy single item
     fireEvent.click(

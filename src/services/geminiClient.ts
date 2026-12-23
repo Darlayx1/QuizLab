@@ -1571,7 +1571,7 @@ export async function exploreTopicsWithAI(params: {
       callGeminiGenerateContent({
         apiKey: ctx.apiKey,
         model: config.model,
-        effort: depth === 'comprehensive' ? 'medium' : 'low',
+        effort: config.effort,
         systemInstruction,
         parts: [{ text: userPrompt }],
         responseSchema,
@@ -1634,7 +1634,7 @@ export async function expandExploreAspectWithAI(params: {
       callGeminiGenerateContent({
         apiKey: ctx.apiKey,
         model: config.model,
-        effort: 'low',
+        effort: config.effort,
         systemInstruction,
         parts: [{ text: userPrompt }],
         responseSchema,

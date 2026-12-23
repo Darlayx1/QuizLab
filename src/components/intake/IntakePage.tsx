@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
   ArrowRight,
+  ArrowUpRight,
   BookText,
   CheckCircle2,
   Compass,
@@ -598,32 +599,38 @@ export function IntakePage({
                 ) : null}
               </AnimatePresence>
             </div>
-            {/* Bottom Topic Exploration Entry Point */}
+            {/* Bottom Subtle Dynamic Explore Trigger */}
             {onOpenExplore && (
-              <motion.div variants={STAGGER_ITEM} className="mt-5 flex justify-center">
+              <motion.div variants={STAGGER_ITEM} className="mt-4 flex justify-center">
                 <motion.button
                   type="button"
-                  whileHover={{ scale: 1.02 }}
+                  whileHover={{ y: -1 }}
                   whileTap={{ scale: 0.96 }}
                   transition={SPRING_SNAPPY}
                   onClick={onOpenExplore}
                   onMouseEnter={onPreloadExplore}
                   onFocus={onPreloadExplore}
                   data-testid="open-topic-explore-btn"
-                  className="group inline-flex items-center gap-2.5 rounded-2xl border border-zinc-200/80 bg-[var(--bg-surface)] px-4 py-2.5 text-left transition-colors hover:border-indigo-300 hover:bg-indigo-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-zinc-800/80 dark:hover:border-indigo-500/45 dark:hover:bg-indigo-500/12"
+                  aria-label="Buka Eksplorasi Topik"
+                  className="group relative inline-flex min-h-[36px] items-center gap-2 rounded-full bg-transparent px-3.5 py-1.5 text-xs font-medium text-zinc-500 transition-all duration-200 hover:bg-[var(--bg-surface)] hover:text-zinc-900 hover:ring-1 hover:ring-indigo-500/20 focus-visible:bg-[var(--bg-surface)] focus-visible:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-zinc-400 dark:hover:text-zinc-100 dark:hover:ring-indigo-400/25 dark:focus-visible:text-zinc-100"
                 >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 transition-transform duration-200 group-hover:rotate-12 dark:bg-indigo-500/15 dark:text-indigo-300">
-                    <Compass className="h-4 w-4" />
+                  <span
+                    aria-hidden="true"
+                    className="flex h-5 w-5 items-center justify-center rounded-full bg-zinc-100/90 text-zinc-500 transition-all duration-300 group-hover:rotate-45 group-hover:bg-indigo-500/12 group-hover:text-indigo-600 dark:bg-zinc-900 dark:text-zinc-400 dark:group-hover:bg-indigo-400/15 dark:group-hover:text-indigo-300"
+                  >
+                    <Compass className="h-3.5 w-3.5" />
                   </span>
-                  <span className="min-w-0">
-                    <span className="block text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                      Eksplorasi Topik
-                    </span>
-                    <span className="block text-[11px] text-zinc-500 dark:text-zinc-400">
-                      Gali sub-topik, pemantik, pertanyaan &amp; sudut pandang baru
-                    </span>
+                  <span className="tracking-[-0.01em]">
+                    {hasTopic ? 'Eksplorasi topik ini' : 'Eksplorasi Topik'}
                   </span>
-                  <ArrowRight className="ml-0.5 h-3.5 w-3.5 shrink-0 text-zinc-400 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-indigo-600 dark:group-hover:text-indigo-300" />
+                  <span
+                    aria-hidden="true"
+                    className="h-1 w-1 rounded-full bg-zinc-300 transition-colors duration-200 group-hover:bg-indigo-500 dark:bg-zinc-700 dark:group-hover:bg-indigo-400"
+                  />
+                  <ArrowUpRight
+                    aria-hidden="true"
+                    className="h-3.5 w-3.5 text-zinc-400 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-indigo-600 dark:text-zinc-500 dark:group-hover:text-indigo-300"
+                  />
                 </motion.button>
               </motion.div>
             )}
